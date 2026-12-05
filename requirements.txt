@@ -1,0 +1,9 @@
+gensim==4.4.0
+numpy==2.3.5
+scipy==1.17.0
+regex==2026.5.9
+
+stanza==1.15.1
+sentence-transformers==6.3.0
+transformers==5.25.1
+PyICU==2.17

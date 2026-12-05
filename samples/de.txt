@@ -1,0 +1,80 @@
+ein hund lebt nahe dem wald
+ein hund sucht nach nahrung
+ein hund läuft über das feld
+wir beobachten ein hund in der natur
+ein hund folgt der spur
+ein wolf lebt nahe dem wald
+ein wolf sucht nach nahrung
+ein wolf läuft über das feld
+wir beobachten ein wolf in der natur
+ein wolf folgt der spur
+ein katze lebt nahe dem wald
+ein katze sucht nach nahrung
+ein katze läuft über das feld
+wir beobachten ein katze in der natur
+ein katze folgt der spur
+ein fuchs lebt nahe dem wald
+ein fuchs sucht nach nahrung
+ein fuchs läuft über das feld
+wir beobachten ein fuchs in der natur
+ein fuchs folgt der spur
+ein auto befördert passagiere
+ein auto fährt auf der strecke
+wir nutzen ein auto für eine reise
+ein auto hält an der station
+ein auto fährt durch die stadt
+ein bus befördert passagiere
+ein bus fährt auf der strecke
+wir nutzen ein bus für eine reise
+ein bus hält an der station
+ein bus fährt durch die stadt
+ein zug befördert passagiere
+ein zug fährt auf der strecke
+wir nutzen ein zug für eine reise
+ein zug hält an der station
+ein zug fährt durch die stadt
+ein lastwagen befördert passagiere
+ein lastwagen fährt auf der strecke
+wir nutzen ein lastwagen für eine reise
+ein lastwagen hält an der station
+ein lastwagen fährt durch die stadt
+ein apfel wächst am baum
+ein apfel schmeckt süss wenn reif
+wir essen ein apfel zum frühstück
+ein apfel enthält samen
+wir kaufen ein apfel auf dem markt
+ein birne wächst am baum
+ein birne schmeckt süss wenn reif
+wir essen ein birne zum frühstück
+ein birne enthält samen
+wir kaufen ein birne auf dem markt
+ein orange wächst am baum
+ein orange schmeckt süss wenn reif
+wir essen ein orange zum frühstück
+ein orange enthält samen
+wir kaufen ein orange auf dem markt
+ein pfirsich wächst am baum
+ein pfirsich schmeckt süss wenn reif
+wir essen ein pfirsich zum frühstück
+ein pfirsich enthält samen
+wir kaufen ein pfirsich auf dem markt
+ein fluss enthält wasser
+ein fluss prägt die landschaft
+wir gehen am fluss spazieren
+ein fluss bietet lebensraum für fische
+das wasser im fluss spiegelt den himmel
+ein see enthält wasser
+ein see prägt die landschaft
+wir gehen am see spazieren
+ein see bietet lebensraum für fische
+das wasser im see spiegelt den himmel
+ein meer enthält wasser
+ein meer prägt die landschaft
+wir gehen am meer spazieren
+ein meer bietet lebensraum für fische
+das wasser im meer spiegelt den himmel
+ein bach enthält wasser
+ein bach prägt die landschaft
+wir gehen am bach spazieren
+ein bach bietet lebensraum für fische
+das wasser im bach spiegelt den himmel

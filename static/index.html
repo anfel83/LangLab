@@ -1,0 +1,346 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LangLab · Research workbench</title><link rel="stylesheet" href="/style.css"><script defer src="/encoding.js"></script><script defer src="/language.js"></script><script defer src="/app.js?v=language-sync-2"></script><script defer src="/library.js"></script><script defer src="/tools.js"></script><script defer src="/corpus_tools.js"></script><script defer src="/scientific.js"></script><script defer src="/catalogue.js"></script><script defer src="/advanced.js"></script><script defer src="/contextual.js"></script><script defer src="/comparison.js"></script><script defer src="/phonology.js?v=ipa-replacement-3"></script><script defer src="/navigation.js"></script></head><body>
+<header class="workbench-header">
+  <details id="accountMenu" class="account-menu">
+    <summary id="accountMenuLabel">Account</summary>
+    <div class="panel account-dropdown">
+      <form id="authBox">
+        <label>Username<input id="authUser" autocomplete="username" maxlength="60" required></label>
+        <label>Password<input id="authPass" type="password" autocomplete="current-password" minlength="8" required></label>
+        <fieldset id="registrationFields" hidden disabled>
+          <legend>Academic profile</legend>
+          <label>First name<input id="registerFirstName" autocomplete="given-name" maxlength="100" required></label>
+          <label>Last name<input id="registerLastName" autocomplete="family-name" maxlength="100" required></label>
+          <label>Email<input id="registerEmail" type="email" autocomplete="email" maxlength="254" required></label>
+          <label>Phone number<input id="registerPhone" type="tel" autocomplete="tel" maxlength="40" required></label>
+          <label>Age in years<input id="registerAge" type="number" min="1" max="130" step="1" required></label>
+          <label>University<input id="registerUniversity" autocomplete="organization" maxlength="200" required></label>
+          <label>University country<input id="registerCountry" maxlength="120" placeholder="e.g. Germany" required></label>
+          <label>Linguistics-related programme or research area<input id="registerStudyField" maxlength="200" required></label>
+          <p class="fine">Your profile is stored locally and visible to the LangLab administrator.</p>
+        </fieldset>
+        <div class="actions">
+          <button id="login" type="submit">Sign in</button>
+          <button id="showRegistration" type="button">Create an account</button>
+          <button id="register" type="submit" hidden>Register</button>
+          <button id="backToSignIn" type="button" hidden>Back to sign in</button>
+        </div>
+      </form>
+      <div id="accountSettings" hidden>
+        <p id="signedIn"></p>
+        <details id="adminSettings" hidden>
+          <summary>Administration</summary>
+          <p class="fine">Academic profiles are self-reported.</p>
+          <button id="loadRegistrations" type="button">View registrations</button>
+          <ul id="adminRegistrationList" class="registration-list"></ul>
+        </details>
+        <details id="privacySettings">
+          <summary>Privacy &amp; settings</summary>
+          <p class="fine">This app stores passwords as hashes and keeps saved corpora and highlights in a local database. Corpus text in that database and files you export can be read by anyone who can access those files.</p>
+          <label class="check" hidden><input type="checkbox" id="hideUsername"> Hide my username in the header</label>
+          <form id="passwordSettings">
+            <label>Current password<input id="currentPassword" type="password" autocomplete="current-password" required></label>
+            <label>New password<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+            <button type="submit">Change password</button>
+          </form>
+        </details>
+        <button id="logout" type="button">Sign out</button>
+      </div>
+      <p class="fine" id="accountStatus" role="status">Sign in to save and edit corpora.</p>
+    </div>
+  </details>
+  <div class="brand"><div class="mark">L<span>λ</span></div><div><h1>LangLab</h1><p>Computational linguistics workbench</p><button id="themeToggle" type="button" aria-pressed="false">Dark mode</button></div></div>
+  <div class="corpus-picker">
+    <label for="savedCorpora">Corpus</label>
+    <div class="corpus-picker-controls">
+      <select id="savedCorpora">
+        <optgroup label="Built-in corpora">
+          <option value="sample:en">English sample</option>
+          <option value="sample:fr">French sample</option>
+          <option value="sample:de">German sample</option>
+          <option value="sample:zh">Chinese sample (pre-segmented)</option>
+          <option value="sample:alice">Alice’s Adventures in Wonderland</option>
+          <option value="example:parallel">English–French parallel example</option>
+        </optgroup>
+        <optgroup id="savedCorpusOptions" label="My saved corpora" hidden></optgroup>
+      </select>
+      <button id="openCorpus" type="button">Open corpus</button>
+    </div>
+    <div class="corpus-shortcuts"><a href="#library">Corpus library</a><a href="#cataloguePanel" id="discoverCorpusLink">Find corpora online</a></div>
+  </div>
+</header>
+<main><aside>
+<section class="panel" id="library">
+  <h2>Corpus library</h2>
+  <p id="libraryGuest" class="muted">Open the Account menu to sign in, create corpora, and save edits and highlights.</p>
+  <div id="libraryBox" hidden>
+    <label>New folder<input id="folderName" maxlength="120"></label><button id="createFolder">Create folder</button>
+    <label>Folder<select id="folderSelect"><option value="">Unfiled</option></select></label>
+    <label>Corpus name<input id="corpusName" maxlength="120"></label>
+    <label>Corpus type<select id="corpusKind"><option value="single">Single language</option><option value="parallel">Parallel · two languages</option></select></label>
+    <label id="parallelFirstLanguage" hidden>First language<input id="parallelLanguageA" list="parallelLanguageChoices" maxlength="30" placeholder="Choose or type a language"></label>
+    <label><span id="firstFileLabel">Text files</span><input id="filesA" type="file" accept=".txt,text/plain" multiple></label><label>Text file encoding<select id="filesEncoding"><option value="">UTF-8 (also detects UTF-16 BOM)</option><option value="windows-1252">UTF-8 first, then Windows-1252</option><option value="shift_jis">UTF-8 first, then Shift_JIS</option><optgroup label="Use this encoding for every file"><option value="force:utf-8">UTF-8</option><option value="force:utf-16le">UTF-16 little-endian</option><option value="force:utf-16be">UTF-16 big-endian</option><option value="force:windows-1252">Windows-1252 (Western European)</option><option value="force:windows-1250">Windows-1250 (Central European)</option><option value="force:windows-1251">Windows-1251 (Cyrillic)</option><option value="force:windows-1253">Windows-1253 (Greek)</option><option value="force:windows-1254">Windows-1254 (Turkish)</option><option value="force:windows-1255">Windows-1255 (Hebrew)</option><option value="force:windows-1256">Windows-1256 (Arabic)</option><option value="force:windows-1257">Windows-1257 (Baltic)</option><option value="force:windows-1258">Windows-1258 (Vietnamese)</option><option value="force:shift_jis">Shift_JIS / Windows-31J (Japanese)</option><option value="force:euc-jp">EUC-JP (Japanese)</option><option value="force:gb18030">GB18030 (Chinese)</option><option value="force:big5">Big5 (Traditional Chinese)</option><option value="force:euc-kr">EUC-KR / Windows-949 (Korean)</option><option value="force:windows-874">Windows-874 (Thai)</option><option value="force:koi8-r">KOI8-R (Cyrillic)</option><option value="force:iso-8859-2">ISO-8859-2 (Central European)</option><option value="force:iso-8859-6">ISO-8859-6 (Arabic)</option><option value="force:iso-8859-7">ISO-8859-7 (Greek)</option><option value="force:iso-8859-8">ISO-8859-8 (Hebrew)</option><option value="force:iso-8859-15">ISO-8859-15 (Western European)</option></optgroup></select></label><p class="fine">UTF-8 supports many languages. Select an older encoding only if you know the files use it; readable output does not guarantee the choice is correct. Preview imported text. Original files stay unchanged; encoding is not recorded per document.</p><div id="filesEncodingAdvice" class="fine" aria-live="polite"></div><p id="filesEncodingStatus" class="fine" role="status"></p>
+    <div id="parallelSecondSide" hidden>
+      <label>Second language<input id="parallelLanguageB" list="parallelLanguageChoices" maxlength="30" placeholder="Choose or type a language"></label>
+      <label>Second language files<input id="filesB" type="file" accept=".txt,text/plain" multiple></label>
+      <div id="filesBEncodingAdvice" class="fine" aria-live="polite"></div><p id="filesBEncodingStatus" class="fine" role="status"></p>
+      <p class="fine">Upload the same number of files on each side. Files are paired in filename order.</p>
+    </div>
+    <datalist id="parallelLanguageChoices"></datalist>
+    <div class="actions"><button id="saveCorpus">Create corpus</button><button id="saveWorkingCorpus">Save current text as a corpus</button></div>
+  </div>
+  <details id="cataloguePanel" open>
+    <summary>Find corpora online</summary>
+    <p class="fine">Search public collections and free research-access resources. Access, reuse rights and formats vary. Nothing downloads automatically.</p>
+    <label>Search corpus, language or category<input id="catalogueSearch" name="catalogue-query" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. French, parallel, BNC"></label>
+    <label>Access<select id="catalogueAccess"><option value="">All sources</option><option>Direct test split</option><option>Direct article import</option><option>Manual download</option><option>Source directory</option><option>Registration required</option><option>Restricted / online</option></select></label>
+    <p class="fine" id="catalogueCount"></p>
+    <label>Corpus source<select id="catalogueChoice" size="5"></select></label>
+    <div id="catalogueDetails"></div>
+    <div id="catalogueImportBox" hidden>
+      <label class="check"><input type="checkbox" id="catalogueAccepted"> I have reviewed the licence and citation requirements and may use this data.</label>
+      <div id="catalogueArticles" hidden>
+        <label>First article<input id="catalogueStartArticle" type="number" min="1" value="1"></label>
+        <label>Number of articles<input id="catalogueArticleCount" type="number" min="1" max="100" value="10"></label>
+      </div>
+      <button id="catalogueImport" type="button">Download test split into library</button>
+      <p id="catalogueImportHint" class="fine">Sign in first. Saves the imported text to the selected library folder.</p>
+    </div>
+    <details id="catalogueManual" hidden>
+      <summary>Import a permitted local text extract</summary>
+      <p class="fine">Obtain the dataset through the official provider. Convert non-text formats first. Enter the source and licence yourself; this does not verify rights or preserve annotations/alignments.</p>
+      <label>Corpus name<input id="catalogueLocalName" maxlength="120"></label>
+      <label>Dataset URL<input id="catalogueDatasetURL" type="url" maxlength="1000"></label>
+      <label>Dataset release or date<input id="catalogueVersion" maxlength="200"></label>
+      <label>Licence / permitted use<input id="catalogueLicence" maxlength="500"></label>
+      <label>Language label<input id="catalogueLanguage" maxlength="30" placeholder="e.g. en"></label>
+      <label>Tokenisation<select id="catalogueMode"><option value="unicode">Unicode word runs</option><option value="segmented">Pre-segmented (whitespace)</option></select></label>
+      <label>Text files<input id="catalogueFiles" type="file" accept=".txt,text/plain" multiple></label>
+      <label class="check"><input type="checkbox" id="catalogueManualAccepted"> The source permits my local use of these files.</label>
+      <button id="catalogueLocalImport" type="button">Save text extract to library</button>
+    </details>
+    <p class="fine" id="catalogueStatus" role="status"></p>
+  </details>
+  <details id="remoteCorpusPanel"><summary>Query Sketch Engine</summary><p class="fine">Use your Sketch Engine account and corpus ID to search remotely.</p><label>Corpus ID<input id="remoteCorpusID" placeholder="preloaded/bnc2" maxlength="160"></label><label>API key<input id="remoteCorpusKey" type="password" autocomplete="off" maxlength="512"></label><label>Tool<select id="remoteCorpusMethod"><option value="corp_info">Corpus information</option><option value="wordlist">Word frequencies</option><option value="view">Concordance (CQL)</option></select></label><label>Query<input id="remoteCorpusTerm" maxlength="500" placeholder='[lemma="book"]'></label><label class="check"><input type="checkbox" id="remoteCorpusAccepted"> I have access to this corpus.</label><button id="remoteCorpusRun" type="button">Run remote query</button><p id="remoteCorpusStatus" role="status" class="fine"></p><div id="remoteCorpusResults"></div></details>
+  <p id="libraryStatus" role="status" class="fine"></p>
+</section>
+<section class="panel"><h2>Corpus text</h2><p class="muted">Import a file, paste text, or open a corpus from the header.</p><label for="upload">Import text file</label><input id="upload" type="file" accept=".txt,text/plain"><label for="importJson">Import corpus JSON</label><input id="importJson" type="file" accept=".json,application/json"><button id="exportCorpusJson" type="button">Export corpus JSON</button><p class="fine">Corpus JSON includes your text. Analysis JSON contains results only.</p><label for="language">Detected corpus language</label><input id="language" value="und" maxlength="80" autocomplete="off" readonly><label class="check"><input type="checkbox" id="manualLanguage"> Set language manually</label><p id="languageDetection" class="fine" role="status">Language can be corrected if detection is uncertain.</p><label for="corpus">Corpus text</label><textarea id="corpus" dir="auto" rows="10" spellcheck="false" placeholder="Paste corpus here"></textarea><label for="mode">Tokenisation</label><select id="mode"><option value="unicode">Unicode word runs</option><option value="segmented">Pre-segmented (whitespace)</option></select><label class="check"><input type="checkbox" id="stripHeaders" checked> Ignore corpus IDs such as &lt;ICLE-GE-AUG-0008.1&gt;</label><label class="check"><input type="checkbox" id="fold" checked> Casefold + NFC (NFC always applied)</label><button class="primary" id="analyse">Analyse corpus</button><p class="fine">Text is processed locally. Model downloads require an internet connection.</p></section>
+<section class="panel"><h2>Make a word model</h2><p class="muted">A model learns word patterns so you can compare words. Choose one path: train Word2Vec on your text below, or load a pretrained model. Start with the defaults.</p><details><summary>What does training do?</summary><p class="fine">Training learns from words that appear near each other in your corpus. Load your corpus, select Train Word2Vec model, then enter two words under Semantic comparison and select Compare. Small texts may produce unreliable scores. Training runs repeat with different random seeds.</p></details><label for="algorithm">Algorithm</label><select id="algorithm"><option value="skipgram">Skip-gram</option><option value="cbow">CBOW</option></select><div class="fields"><label>Dimensions<input type="number" id="dimensions" min="8" max="128" value="40"></label><label>Window<input type="number" id="window" min="1" max="15" value="5"></label><label>Minimum count<input type="number" id="min_count" min="1" max="100" value="2"></label><label>Epochs<input type="number" id="epochs" min="1" max="100" value="40"></label><label>Seed<input type="number" id="seed" min="0" max="2147483640" value="42"></label><label>Training runs<input type="number" id="runs" min="1" max="5" value="3"></label></div><button class="primary" id="train">Train Word2Vec model</button><p class="fine">Skip-gram learns words by predicting nearby words; CBOW predicts a word from its neighbours. Small corpora can produce unreliable similarities.</p><label>Or choose an English pretrained model from the web<select id="pretrainedModel"><option value="glove-wiki-gigaword-50">GloVe Wikipedia + news · 50 dimensions · 66 MB</option><option value="glove-wiki-gigaword-100">GloVe Wikipedia + news · 100 dimensions · 128 MB</option></select></label><button id="loadPretrained">Download / load pretrained model</button><p class="fine">These are GloVe models, not Word2Vec. Downloads use Gensim's model catalog and are cached locally.</p><p class="fine">Models are held in memory; no persistent model library yet.</p></section></aside>
+<div class="workspace"><section class="panel" id="corpusEditor" hidden>
+  <h2 id="editorHeading">Edit saved corpus</h2>
+  <details id="corpusSource" hidden><summary>Original corpus source &amp; licence</summary><div id="corpusSourceDetails"></div></details>
+  <details>
+    <summary>Rename or move corpus</summary>
+    <div class="sci-fields">
+      <label>Corpus name<input id="editCorpusName" maxlength="120"></label>
+      <label>Folder<select id="editCorpusFolder"></select></label>
+    </div>
+    <button id="saveCorpusDetails">Save corpus details</button>
+  </details>
+  <label>Document<select id="editDocument"></select></label>
+  <label>Document text<textarea id="editText" rows="8" spellcheck="false"></textarea></label>
+  <button id="saveDocument">Save document changes</button>
+  <p class="fine">Save text edits before highlighting. Editing highlighted text may remove the affected highlights.</p>
+  <h3>Highlights</h3>
+  <p class="fine" id="highlightInstructions">Select text in the preview, then choose Highlight selection.</p>
+  <pre id="highlightPreview" tabindex="0" aria-label="Saved document preview"></pre>
+  <button id="addHighlight" aria-describedby="highlightInstructions">Highlight selection</button>
+  <ul id="highlightList"></ul>
+  <details>
+    <summary>Add files</summary>
+    <label>Text files<input id="addFiles" type="file" multiple accept=".txt,text/plain"></label><label>Text file encoding<select id="addFilesEncoding"><option value="">UTF-8 (also detects UTF-16 BOM)</option><option value="windows-1252">UTF-8 first, then Windows-1252</option><option value="shift_jis">UTF-8 first, then Shift_JIS</option><optgroup label="Use this encoding for every file"><option value="force:utf-8">UTF-8</option><option value="force:utf-16le">UTF-16 little-endian</option><option value="force:utf-16be">UTF-16 big-endian</option><option value="force:windows-1252">Windows-1252 (Western European)</option><option value="force:windows-1250">Windows-1250 (Central European)</option><option value="force:windows-1251">Windows-1251 (Cyrillic)</option><option value="force:windows-1253">Windows-1253 (Greek)</option><option value="force:windows-1254">Windows-1254 (Turkish)</option><option value="force:windows-1255">Windows-1255 (Hebrew)</option><option value="force:windows-1256">Windows-1256 (Arabic)</option><option value="force:windows-1257">Windows-1257 (Baltic)</option><option value="force:windows-1258">Windows-1258 (Vietnamese)</option><option value="force:shift_jis">Shift_JIS / Windows-31J (Japanese)</option><option value="force:euc-jp">EUC-JP (Japanese)</option><option value="force:gb18030">GB18030 (Chinese)</option><option value="force:big5">Big5 (Traditional Chinese)</option><option value="force:euc-kr">EUC-KR / Windows-949 (Korean)</option><option value="force:windows-874">Windows-874 (Thai)</option><option value="force:koi8-r">KOI8-R (Cyrillic)</option><option value="force:iso-8859-2">ISO-8859-2 (Central European)</option><option value="force:iso-8859-6">ISO-8859-6 (Arabic)</option><option value="force:iso-8859-7">ISO-8859-7 (Greek)</option><option value="force:iso-8859-8">ISO-8859-8 (Hebrew)</option><option value="force:iso-8859-15">ISO-8859-15 (Western European)</option></optgroup></select></label>
+    <div id="addFilesEncodingAdvice" class="fine" aria-live="polite"></div><p id="addFilesEncodingStatus" class="fine" role="status"></p>
+    <label>Language of added files<select id="addFilesLanguage"></select></label>
+    <button id="addToCorpus">Add files to this corpus</button>
+  </details>
+  <p id="editorStatus" role="status" class="fine"></p>
+</section>
+<section class="panel" id="parallelWelcome"><h2>Parallel corpora</h2><p>Open a saved parallel corpus from the corpus library, then align it and search either language. Passage search works without word-matching models after alignment.</p><button id="parallelGoLibrary" type="button">Open corpus library</button></section><section class="panel" id="parallelPanel" hidden>
+  <h2>Parallel corpus <span id="parallelPairName"></span></h2>
+  <p class="muted">Align translated documents, then search either language for words or phrases.</p>
+  <p class="fine">Files are paired by their alphabetical order within each language; check the resulting file names. Automatic alignment may download a model. For already aligned files, use matching non-empty lines on both sides (up to 400 lines per file).</p><button id="alignParallel">Align documents automatically</button> <button id="alignParallelLines" type="button">Pair matching lines</button> <button id="parallelSummary" type="button" disabled>Show alignment summary</button> <button id="exportParallelAll" type="button" disabled>Export all pairs CSV</button> <button id="exportParallelExcel" type="button" disabled>Export all pairs Excel</button><p id="parallelStats" class="fine" role="status"></p>
+  <label>Search language<select id="parallelSearchLanguage"></select></label>
+  <label>Word or phrase<input id="parallelQuery" maxlength="100"></label>
+  <label class="check"><input type="checkbox" id="parallelSuggestWords"> Also suggest word correspondences (requires SimAlign and its model)</label><button id="searchParallel">Search passages</button> <button id="exportParallelSearch" type="button" disabled>Export shown results CSV</button>
+  <p id="parallelStatus" role="status" class="fine"></p>
+  <div id="parallelResults"></div>
+</section><div id="status" role="status" aria-live="polite">Load a corpus to begin.</div><div id="warnings" aria-live="polite"></div>
+<section class="panel" id="researchQuestionPanel"><h2>Research question</h2><label>Research question<textarea id="researchQuestion" rows="3" maxlength="1000" placeholder="What would you like to investigate?"></textarea></label><p class="fine">Searches open in a new tab and send your question to the selected service. Review relevance and sources yourself; search results are not exhaustive.</p><div class="actions"><button id="questionFindArticles" type="button">Find articles in LangLab</button><button id="questionScholar" type="button">Search Google Scholar</button><button id="questionCrossref" type="button">Search Crossref</button><button id="questionToNotes" type="button">Add question to session notes</button></div><p id="questionStatus" class="fine" role="status">Article search sends your question to Crossref. Save the session below to keep your notes.</p><div id="questionResults"></div><details id="researchSessionPanel"><summary>Save or review a research session</summary><p class="fine">Save the current text, analysis, comparison and notes. Trained word models are saved when possible; pretrained models are reloaded when restored.</p><label>Session name<input id="researchSessionName" maxlength="120"></label><label>Research notes<textarea id="researchSessionNotes" maxlength="10000" rows="3"></textarea></label><button id="saveResearchSession" type="button">Save current analysis</button><label>Saved sessions<select id="researchSessions"></select></label><button id="openResearchSession" type="button">Review saved session</button> <button id="restoreResearchSession" type="button" disabled>Restore text and settings</button> <button id="exportResearchSession" type="button" disabled>Download saved session JSON</button><p id="researchSessionStatus" class="fine" role="status">Sign in to save or review sessions.</p><div id="researchSessionReview"></div></details></section><section class="panel" id="learnerPanel"><h2>Learner corpus analysis</h2><p class="muted">Explore texts written or spoken by learners of any language. You can compare documents and search for a word; LangLab does not automatically identify learner background or errors.</p><ol><li>Select one or more learner text files below, or open a saved corpus in the Corpus library.</li><li>Optionally enter a word, then select <strong>Analyse documents</strong>.</li><li>Review counts for each document, export the table, or compare groups using a metadata CSV.</li></ol><label>Choose learner text files (.txt, optional)<input id="learnerFiles" type="file" accept=".txt,text/plain" multiple></label><label>File encoding<select id="learnerEncoding"><option value="">UTF-8 (also detects UTF-16 BOM)</option><optgroup label="Use this encoding for every file"><option value="force:utf-8">UTF-8</option><option value="force:utf-16le">UTF-16 little-endian</option><option value="force:utf-16be">UTF-16 big-endian</option><option value="force:windows-1252">Windows-1252 (Western European)</option><option value="force:windows-1250">Windows-1250 (Central European)</option><option value="force:windows-1251">Windows-1251 (Cyrillic)</option><option value="force:windows-1253">Windows-1253 (Greek)</option><option value="force:windows-1254">Windows-1254 (Turkish)</option><option value="force:windows-1255">Windows-1255 (Hebrew)</option><option value="force:windows-1256">Windows-1256 (Arabic)</option><option value="force:windows-1257">Windows-1257 (Baltic)</option><option value="force:windows-1258">Windows-1258 (Vietnamese)</option><option value="force:shift_jis">Shift_JIS / Windows-31J (Japanese)</option><option value="force:euc-jp">EUC-JP (Japanese)</option><option value="force:gb18030">GB18030 (Chinese)</option><option value="force:big5">Big5 (Traditional Chinese)</option><option value="force:euc-kr">EUC-KR / Windows-949 (Korean)</option><option value="force:windows-874">Windows-874 (Thai)</option><option value="force:koi8-r">KOI8-R (Cyrillic)</option><option value="force:iso-8859-2">ISO-8859-2 (Central European)</option><option value="force:iso-8859-6">ISO-8859-6 (Arabic)</option><option value="force:iso-8859-7">ISO-8859-7 (Greek)</option><option value="force:iso-8859-8">ISO-8859-8 (Hebrew)</option><option value="force:iso-8859-15">ISO-8859-15 (Western European)</option></optgroup></select></label><div id="learnerEncodingAdvice" class="fine" aria-live="polite"></div><p class="fine">Selected files are used only for this analysis and are not saved to the library. Leave empty to use the open corpus. All selected files use the encoding above; check the original text if unsure. Language and tokenisation settings come from Corpus library → Corpus text.</p><button id="learnerGoLibrary" type="button">Open corpus library and language settings</button><details><summary>Example research: cohesion and complexity in the YGLE study</summary><p>The YGLE keynote describes a study of young German learners of English using different school grades, regions, school types and tasks. Record comparable task and participant information when it is available; do not infer it from filenames.</p><p><strong>Cohesion</strong> concerns observable links in a text, such as connectives or repeated words. <strong>Coherence</strong> concerns how understandable and connected the text is to a reader. Counts of individual words do not by themselves measure coherence.</p><p>When comparing speech and writing, consider the task, transcription, text length and sampling. The YGLE presentation reports that complexity profiles varied by task and mode in its study; that finding should not be assumed for every corpus.</p><p>LangLab currently provides per-document counts, concordance searches and manual annotation. It does not reproduce the keynote’s coherence ratings or its full lexical, syntactic and cohesion measures.</p><p class="fine">Source: YGLE keynote recording in Downloads, slides sampled at approximately 10, 40, 45, 50 and 65 minutes. The spoken presentation has not been transcribed.</p></details><button id="learnerOpenCorpus" type="button">Open selected files as active corpus</button><p class="fine">This opens the selected text for all analysis tools. It is not saved until you save it in the corpus library.</p><label>Word to count in each document (optional)<input id="learnerWord" maxlength="100" placeholder="e.g. because"></label><button id="learnerRun" type="button">Analyse documents</button> <button id="learnerExport" type="button" disabled>Export document results CSV</button> <button id="learnerXlsx" type="button">Export Excel workbook</button><p id="learnerInfo" class="fine" role="status">Counts use the current language, tokenisation and case settings.</p><div id="learnerResults" class="scroll"></div><details id="learnerGroups"><summary>Compare document groups using metadata</summary><p class="fine">Choose a UTF-8 CSV with a <code>file</code> column containing exact document names and a column for the group, such as task or grade. Metadata stays on this computer and is not saved with the corpus.</p><label>Metadata CSV<input id="learnerMetadata" type="file" accept=".csv,text/csv"></label><label>Group column name<input id="learnerGroupColumn" placeholder="e.g. task"></label><button id="learnerGroupRun" type="button">Compare groups</button> <button id="learnerGroupExport" type="button" disabled>Export group results CSV</button><p id="learnerGroupInfo" class="fine" role="status">Run document analysis first.</p><div id="learnerGroupResults" class="scroll"></div><p class="fine">Rates combine counts and tokens across documents in each group. They are descriptive and do not account for task differences, repeated participants or sampling.</p></details><p class="fine">These are descriptive document statistics. File names do not establish learner background or errors. Type–token ratio is affected by document length.</p></section><section class="panel" id="advancedPanel"><h2>Grammatical corpus tools</h2><p class="muted">Explore word use, grammatical patterns and document frequencies.</p><details><summary>Word sketches, thesaurus, token queries and document distribution</summary>
+<label>Tool<select id="advTool"><option value="sketch">Grammatical word sketch</option><option value="difference">Word sketch difference</option><option value="thesaurus">Corpus-derived thesaurus</option><option value="query">Annotated token query (limited CQL)</option><option value="distribution">Document frequency &amp; dispersion</option></select></label>
+<div id="advNodeFields"><label>Word / lemma<input id="advNode" maxlength="100"></label><label id="advPosField">Universal POS (optional)<select id="advPos"><option value="">Auto</option><option>NOUN</option><option>VERB</option><option>ADJ</option><option>ADV</option><option>PROPN</option><option>AUX</option><option>PRON</option><option>DET</option><option>ADP</option><option>CCONJ</option><option>SCONJ</option><option>NUM</option><option>PART</option><option>INTJ</option><option>X</option></select></label></div>
+<div id="advOtherFields" hidden><label>Second lemma<input id="advOther" maxlength="100"></label><label>Second POS<select id="advOtherPos"></select></label></div>
+<div id="advQueryField" hidden><label>Token query<input id="advQuery" maxlength="500" placeholder='[pos="ADJ"] [pos="NOUN"]'></label><p class="fine">Examples: <code>[lemma="run"]</code>, <code>[pos="ADJ"] [pos="NOUN"]</code>, and <code>[]</code>. Fixed sequences only.</p></div>
+<label id="advMinimumField">Minimum count<input id="advMinimum" type="number" min="1" max="200000" value="2"></label><p id="advHelp" class="fine"></p><button id="advRun">Run corpus analysis</button><button id="advCancel" type="button" hidden>Cancel analysis</button><button id="advExport" disabled>Export results JSON</button><progress id="advProgress" max="100" value="0" hidden></progress><p id="advInfo" role="status" class="fine"></p><div id="advChart" class="chart"></div><div id="advResults" class="scroll"></div>
+</details></section>
+<section class="panel" id="corpusComparison"><h2>Compare corpora</h2><p class="muted">Select two corpora to compare their observed vocabulary and word entropy.</p><div class="two"><label>First corpus<select id="comparisonCorpusA"></select></label><label>Second corpus<select id="comparisonCorpusB"></select></label></div><label class="check"><input type="checkbox" id="comparisonMatchSize"> Also compare equally sized random token samples</label><p class="fine">Sampling uses the smaller corpus size. It does not control genre or preserve sentence structure.</p><div class="actions"><button id="compareCorpora">Compare corpora</button><button id="exportCorpusComparison" disabled>Export comparison JSON</button></div><details id="savedComparisonsPanel"><summary>Save or open a comparison</summary><label>Comparison name<input id="savedComparisonName" maxlength="120" placeholder="e.g. English and French samples"></label><button id="saveCorpusComparison" type="button" disabled>Save comparison</button><label>Saved comparisons<select id="savedComparisons"></select></label><button id="loadCorpusComparison" type="button">Open saved comparison</button><p id="savedComparisonStatus" class="fine" role="status">Sign in to save comparisons.</p></details><p id="corpusComparisonInfo" class="fine">Counts describe each selected corpus.</p><div id="corpusComparisonResults" class="scroll"></div></section>
+<section class="panel" id="phonologyPanel">
+<h2>Phonology · IPA transcription</h2>
+<div id="llIpaConverter" class="ipa-converter">
+
+  <p>Choose a language, enter a word or sentence, and get its IPA transcription.</p>
+  <form id="llIpaForm">
+    <label for="llIpaLanguage">Language / accent</label><select id="llIpaLanguage" required disabled></select>
+    <label for="llIpaText">Word or sentence</label><textarea id="llIpaText" dir="auto" maxlength="500" required rows="3" placeholder="Enter a word or sentence"></textarea>
+    <div class="actions"><button id="llIpaRun" type="submit" disabled>Transcribe to IPA</button><button id="llIpaReload" type="button">Reload languages</button></div>
+  </form>
+  <p id="llIpaStatus" role="status" aria-live="polite"></p>
+  <div id="llIpaResult" class="ipa-result" hidden>
+    <p id="llIpaWord" dir="auto"></p><p id="llIpaOutput" dir="ltr" lang="und-fonipa"></p>
+    <p id="llIpaMeta" class="fine"></p><p id="llIpaWarnings" class="fine"></p>
+    <button id="llIpaSave" type="button" disabled>Export transcription JSON</button>
+  </div>
+  <p class="fine"><a href="https://github.com/espeak-ng/espeak-ng/blob/master/docs/languages.md" target="_blank" rel="noopener">Official supported languages</a> · <a href="https://www.internationalphoneticassociation.org/content/chart" target="_blank" rel="noopener">IPA chart</a></p>
+</div>
+</section>
+<section class="panel" id="scientificPanel">
+  <h2>Scientific analysis</h2>
+  <div class="sci-fields">
+    <label>Corpus <select id="scientificCorpus">
+      <option value="current">Current corpus text</option>
+      <option value="en">English sample (synthetic)</option>
+      <option value="fr">French sample (synthetic)</option>
+      <option value="de">German sample (synthetic)</option>
+      <option value="zh">Chinese sample (pre-segmented)</option>
+      <option value="alice">Alice’s Adventures in Wonderland</option>
+      <optgroup id="scientificSaved" label="Saved corpora"></optgroup>
+    </select></label>
+    <label>Feature <select id="scientificFeature">
+      <option value="lexical">Vocabulary and sentence length</option>
+      <option value="frequency">Word and phrase counts</option>
+      <option value="laws">Zipf and Heaps diagnostics</option>
+      <option value="information">Empirical entropy and divergence</option>
+      <option value="prediction">Held-out prediction and surprisal</option>
+      <option value="annotation">Base forms (lemmas) and content words</option>
+    </select></label>
+  </div>
+  <details id="scientificFilter">
+    <summary>Filter by word or phrase</summary>
+    <div class="sci-fields">
+      <label>Find <select id="scientificFilterMode">
+        <option value="prefix">Start of a word</option>
+        <option value="contains">Word or phrase</option>
+        <option value="whole">Whole word or phrase</option>
+        <option value="suffix">End of a word</option>
+        <option value="regex">Custom regular expression</option>
+      </select></label>
+      <label>Text to find <input id="scientificFilterQuery" maxlength="500" placeholder="e.g. f"></label>
+    </div>
+    <div id="scientificWordPicker" hidden>
+      <p class="fine" id="scientificWordStatus" role="status"></p>
+      <fieldset id="scientificWordOptions" hidden><legend>Choose words</legend><div id="scientificWordList"></div></fieldset>
+      <div class="actions">
+        <button id="scientificMoreWords" type="button" hidden>Show more words</button>
+        <button id="scientificClearWords" type="button" hidden>Use all matches</button>
+      </div>
+    </div>
+    <p class="fine">Lexical density uses the full sentences or lines that contain a match.</p>
+    <div id="scientificRegexHelp" hidden class="fine">
+      <p>A regular expression matches a pattern. <code>walk\w*</code> matches “walk” and forms such as “walking”. <code>\b(cat|dog)\b</code> matches either whole word. Use <code>(?i)</code> for case-insensitive matching.</p>
+      <button type="button" data-scientific-pattern="walk\w*">Try walk and its extensions</button>
+      <button type="button" data-scientific-pattern="\b(cat|dog)\b">Try cat or dog</button>
+    </div>
+  </details>
+  <details>
+    <summary>Advanced settings</summary>
+    <div class="sci-fields">
+      <label>MATTR window (tokens) <input id="scientificWindow" type="number" min="2" max="200000" value="50"></label>
+      <label>HD-D draw size (tokens) <input id="scientificDraw" type="number" min="2" max="200000" value="42"></label>
+      <label>MTLD threshold <input id="scientificMTLD" type="number" min="0.5" max="0.95" step="0.01" value="0.72"></label>
+      <label>Frequency n-gram order <input id="scientificNgram" type="number" min="2" max="5" value="2"></label>
+      <label>Predictive n-gram order <input id="scientificOrder" type="number" min="1" max="4" value="3"></label>
+      <label>Additive smoothing α <input id="scientificAlpha" type="number" min="0.001" max="10" step="0.001" value="0.5"></label>
+      <label>Held-out share of segments (%) <input id="scientificTest" type="number" min="10" max="50" value="20"></label>
+      <label>Minimum training word count <input id="scientificMinCount" type="number" min="1" max="100" value="2"></label>
+      <label>Reference for divergence (.txt) <input id="scientificReference" type="file" accept=".txt,text/plain"></label>
+      <label>Reference language label <input id="scientificReferenceLanguage" maxlength="80" placeholder="e.g. en"></label>
+      <label class="check"><input id="scientificAnnotate" type="checkbox"> Include automatic English or French annotation</label>
+    </div>
+    <p class="fine">Reference frequencies use the target’s preprocessing. Current and saved text use the workbench’s tokenisation controls. The Chinese sample always uses its supplied segmentation.</p>
+  </details>
+  <div class="actions"><button id="runScientific" class="primary">Run analysis</button></div>
+  <p id="scientificStatus" role="status" class="fine">Choose a corpus and run the analysis.</p>
+  <div id="scientificResults" hidden>
+    <p id="scientificOverview"></p>
+    <section id="scientificMatches" hidden>
+      <h3 id="scientificMatchesHeading">Matching words</h3>
+      <div id="scientificMatchTable" class="scroll"></div>
+    </section>
+    <div id="scientificSummary" class="metrics"></div>
+    <p id="scientificNotes" class="fine"></p>
+    <details id="scientificMethods" hidden>
+      <summary>How this was calculated</summary>
+      <p class="fine" id="scientificMethodText"></p>
+      <div id="scientificExtraMetrics" class="metrics"></div>
+    </details>
+    <details id="scientificChartPanel">
+      <summary>Charts and downloads</summary>
+      <div class="actions">
+        <button id="exportScientific" disabled>Download results JSON</button>
+        <button id="exportScientificGraph" disabled>Download graph SVG</button>
+      </div>
+      <label id="scientificChartField">Chart <select id="scientificChart"></select></label>
+      <div id="scientificPlot" class="sci-plot"></div>
+      <p id="scientificPoint" class="fine" aria-live="polite"></p>
+      <details id="scientificTablePanel"><summary id="scientificTableLabel">Chart data</summary><div id="scientificTable" class="scroll"></div></details>
+    </details>
+  </div>
+</section>
+<section class="panel"><div class="heading"><div><h2>Corpus overview</h2><p class="muted" id="source">No analysis yet</p></div><div class="actions"><button id="export" disabled>Export analysis JSON</button><button id="csv" disabled>Frequencies CSV</button></div></div><div class="metrics" id="metrics"><div><small>Tokens</small><strong>—</strong></div><div><small>Types</small><strong>—</strong></div><div><small>Entropy · bits</small><strong>—</strong></div><div><small>Type/token ratio</small><strong>—</strong></div></div></section>
+<div class="two"><section class="panel"><h2>Word frequency</h2><div class="chart" id="frequency"><p>Analyse a corpus to see the top 15 words.</p></div><p class="fine">Raw counts · most frequent tokens</p></section><section class="panel"><h2>Rank–frequency distribution</h2><p class="muted">This graph shows how often words occur, ordered from most to least frequent.</p><div class="chart" id="zipf"><p>Analyse a corpus to see the log–log plot.</p></div><p id="zipfComment" role="status">Analyse a corpus to see comments about its words.</p><details><summary>How to read this graph</summary><p>Each dot represents a word: the horizontal axis is its rank (1 is most frequent), and the vertical axis is the number of times it occurs. Points farther right are less frequent words.</p><p>Both axes use a base-10 logarithmic scale: 0 means 1, 1 means 10, and 2 means 100. This lets common and rare words fit on the same graph. For large vocabularies, only some dots are shown.</p><p>The dashed line, when available, summarises the overall trend. Its slope describes how quickly counts decline with rank; R² describes how closely the points follow this line. Neither proves a linguistic law or establishes that the corpus represents a whole language.</p></details><p class="fine" id="fit">Descriptive least-squares fit, not a formal Zipf goodness-of-fit test.</p></section></div>
+<section class="panel"><h2>Search &amp; corpus tools</h2><p class="muted">Search once using your choice of sentence results or concordance lines, or explore clusters, collocates and keywords.</p><label>Tool<select id="ctTool"><option value="sentences">Search in sentences</option><option value="concordance">Concordance and plot</option><option value="clusters">Clusters containing a word</option><option value="collocates">Collocates near a word</option><option value="keywords">Keywords versus reference corpus</option></select></label><div id="ctQueryFields"><label>Search word or phrase<input id="ctQuery" placeholder="e.g. stream"></label><div id="ctSearchOptions"><label id="ctContextField">Context characters on each side<input id="ctContext" type="number" min="0" max="500" value="80"></label><label>Search mode<select id="ctMode"><option value="literal">Keyword or phrase</option><option value="regex">Regular expression</option></select></label><label class="check"><input type="checkbox" id="ctCase"> Match case</label><label class="check"><input type="checkbox" id="ctWhole"> Whole word</label></div><div id="ctWindowField" hidden><label>Words to the left<input id="ctWindow" type="number" min="0" max="20" value="5"></label><label>Words to the right<input id="ctWindowRight" type="number" min="0" max="20" value="5"></label></div><div id="ctSizeField" hidden><label>Cluster length<select id="ctSize"><option value="2">2 words</option><option value="3">3 words</option><option value="4">4 words</option><option value="5">5 words</option></select></label><label>Search word position<select id="ctClusterPosition"><option value="any">Anywhere</option><option value="start">At the start</option><option value="end">At the end</option></select></label></div><label id="ctMinFrequencyField" hidden>Minimum frequency<input type="number" id="ctMinFrequency" min="1" value="1"></label></div><div id="ctReferenceField" hidden><label>Reference corpus (.txt files)<input type="file" id="ctReference" multiple accept=".txt,text/plain"></label><label>Keyness measure<select id="ctStatistic"><option value="log_likelihood">Log-likelihood</option><option value="chi_squared">Chi-squared</option></select></label><label>Minimum count in current corpus<input type="number" id="ctMinTarget" min="0" value="0"></label><label>Show words relatively<select id="ctDirection"><option value="positive">More frequent in current corpus</option><option value="negative">Less frequent in current corpus</option></select></label><p class="fine">Keyness compares the current corpus with this reference text. Choose a suitable reference for your question.</p></div><div class="actions"><button id="ctRun">Run corpus tool</button><button id="ctExport" disabled>Export results CSV</button></div><div id="ctTableTools"><details><summary>Build and save this results table</summary><label>New column name<input id="ctColumnName" maxlength="80" placeholder="e.g. British or KPF"></label><button id="ctAddColumn" type="button">Add column</button><label>Table name<input id="ctTableName" maxlength="120" placeholder="e.g. Question tags"></label><button id="ctSaveTable" type="button">Save table</button><label>Saved tables<select id="ctSavedTables"></select></label><button id="ctLoadTable" type="button">Open saved table</button><button id="ctExportAll" type="button">Export all hits as CSV</button> <button id="ctExportXlsx" type="button">Export all hits to Excel</button><p class="fine">Sign in to save tables. Save after editing; reopening restores the original text snapshot and search settings.</p><p id="ctTableStatus" class="fine" role="status"></p><label>Analyse a column<select id="ctAnalysisColumn"></select></label><button id="ctAnalyseColumn" type="button">Summarise column</button><div id="ctColumnSummary"></div></details></div><p id="ctInfo" class="fine">Load or create a corpus to begin.</p><div id="ctPlot"></div><div id="ctResults" class="scroll"></div><div class="pager" id="ctPager" hidden><button id="ctPrev">Previous 200</button><span id="ctPage"></span><button id="ctNext">Next 200</button></div><div id="ctFilePanel" hidden><h3 id="ctFileName">File view</h3><pre id="ctFileText"></pre></div></section><section class="panel"><h2>Universal Dependencies</h2><p class="muted">Parse short text or inspect an annotated CoNLL-U file. Parsing models are available by language from Stanza.</p><label>Language<select id="udLanguage"></select></label><label>Sentence or short passage<textarea id="udText" rows="3" maxlength="5000" placeholder="The cat chased the mouse."></textarea></label><button id="udFromCorpus">Use beginning of current corpus</button> <button id="runUd">Analyse dependencies</button><label>Import CoNLL-U (.conllu)<input id="conlluFile" type="file" accept=".conllu,.conll,text/plain"></label><p id="udInfo" class="fine">Up to 5,000 characters and 500 words. The first model use may download weights.</p><div id="udTrees"></div><details id="udMorphology"><summary>Morphology and word forms</summary><p class="fine">Lemmas, observed forms and grammatical features in the current annotations.</p><div id="udMorphologySummary" class="fine"></div><div id="udMorphologyResults" class="scroll"></div><button id="udMorphologyExport" type="button" disabled>Export morphology JSON</button></details><div class="scroll"><table><thead><tr><th>Sentence</th><th>Word</th><th>UPOS</th><th>Lemma</th><th>XPOS</th><th>Features</th><th>Head</th><th>Relation</th></tr></thead><tbody id="udRows"></tbody></table></div><p class="fine"><a href="https://universaldependencies.org/format.html" target="_blank" rel="noopener">CoNLL-U format</a> · <a href="https://universaldependencies.org/contributing/visualization.html" target="_blank" rel="noopener">Tree visualization guide</a> · <a href="https://universaldependencies.org/u/dep/" target="_blank" rel="noopener">UD relation guide</a></p></section><section class="panel"><h2>N-grams</h2><p class="muted">Consecutive words within a sentence. For example, “the book” is a bigram.</p><label>Number of words<select id="ngramSize"><option value="2">2 · bigrams</option><option value="3">3 · trigrams</option><option value="4">4</option><option value="5">5</option></select></label><button id="showNgrams">Count n-grams</button><p id="ngramInfo" class="fine">Showing up to 200 most frequent sequences.</p><div class="scroll"><table><thead><tr><th>Sequence</th><th>Count</th></tr></thead><tbody id="ngramRows"></tbody></table></div></section><section class="panel"><div class="heading"><h2>Frequency table</h2><input id="filter" placeholder="Filter words" aria-label="Filter words"></div><div class="scroll"><table><thead><tr><th>Rank</th><th>Word</th><th>Count</th><th>Per million</th></tr></thead><tbody id="frequencyRows"><tr><td colspan="4">No corpus loaded</td></tr></tbody></table></div><div class="pager"><button id="prev" disabled>Previous</button><span id="page">—</span><button id="next" disabled>Next</button></div></section>
+<section class="panel" id="semanticComparison">
+  <h2>Semantic comparison</h2>
+  <p class="muted" id="modelInfo">Train Word2Vec or load a pretrained model first.</p>
+  <div class="compare">
+    <label>Word A<input id="a" value="dog"></label>
+    <label>Word B<input id="b" value="wolf"></label>
+    <button class="primary" id="compare" disabled>Compare</button>
+  </div>
+  <div class="metrics" id="scores">
+    <div><small>Cosine similarity</small><strong>—</strong></div>
+    <div><small>Cosine distance</small><strong>—</strong></div>
+    <div><small>Euclidean distance</small><strong>—</strong></div>
+  </div>
+  <p id="semanticEvidence" class="fine"></p>
+  <p class="fine">Cosine similarity ranges from −1 to 1: a higher score means more similar vector directions. Cosine distance is 1 minus similarity. Euclidean distance measures the straight-line distance between vectors; its scale depends on the model. These scores do not prove that words have the same meaning.</p>
+  <div id="semanticExamples" class="fine"></div>
+  <details id="semanticDetails" hidden>
+    <summary>Check the calculation</summary>
+    <p id="semanticCalculation" class="fine"></p>
+    <p class="fine">The analysis JSON includes the two vectors used for these numbers.</p>
+    <div class="two inner">
+      <div><h3>Nearest neighbours of A</h3><div id="neighbors" class="chart"><p>Compare two words to see neighbours.</p></div></div>
+      <div><h3>Training-run stability</h3><div id="stability" class="chart"><p>Compare to see scores across seeds.</p></div>
+      <p id="uncertainty" class="fine">Sample SD measures how much the scores vary across training runs.</p></div>
+    </div>
+  </details>
+</section>
+<section class="panel" id="contextualPanel">
+  <h2>Hugging Face comparison</h2>
+  <p class="muted">Compare short passages, or compare the way a word is used in each passage. The model runs on this computer.</p>
+  <label>Compare <select id="contextualMode">
+    <option value="passages">Whole passages</option>
+    <option value="targets">Words or phrases in context</option>
+  </select></label>
+  <div class="two">
+    <div><label>Passage A<textarea id="contextualA" rows="3" maxlength="4000" placeholder="The dog is sleeping."></textarea></label>
+      <label id="contextualTargetFieldA" hidden>Word or phrase in A <input id="contextualTargetA" maxlength="200"></label></div>
+    <div><label>Passage B<textarea id="contextualB" rows="3" maxlength="4000" placeholder="Le chien dort."></textarea></label>
+      <label id="contextualTargetFieldB" hidden>Word or phrase in B <input id="contextualTargetB" maxlength="200"></label></div>
+  </div>
+  <div class="actions">
+    <button id="contextualCompare" class="primary">Compare with MiniLM</button>
+    <button id="contextualExample">Try an example</button>
+    <button id="contextualExport" disabled>Download comparison JSON</button>
+  </div>
+  <p id="contextualStatus" class="fine" role="status"></p>
+  <div id="contextualResults" hidden>
+    <div class="metrics" id="contextualScores"></div>
+    <p id="contextualEvidence" class="fine"></p>
+    <details><summary>Model and calculation</summary>
+      <p class="fine" id="contextualDetails"></p>
+      <p class="fine">The JSON includes the original vectors. <a href="https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2" target="_blank" rel="noopener">Model card</a></p>
+    </details>
+  </div>
+</section>
+<section class="panel"><h2>Semantic map · PCA</h2><p id="projectionInfo" class="muted">Train a model to explore its vocabulary. Zoom with the wheel and drag to pan.</p><div id="projection" class="chart map"><p>No trained model</p></div><p class="fine">Click a word to select it for comparison. Similarity values use original vectors. PCA coordinates and distances describe the 2D projection.</p></section>
+<section class="panel"><h2>Analysis provenance</h2><p class="muted">A record of the text settings and word model behind the main corpus analysis.</p><p id="provenanceSummary">No analysis yet. Load a corpus and select Analyse corpus.</p><details><summary>Technical details</summary><pre id="provenance">No analysis yet.</pre></details></section></div></main><footer>LangLab · experimental local research prototype. Measurements describe the selected corpus/model, not a whole language.</footer></body></html>

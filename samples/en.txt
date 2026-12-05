@@ -1,0 +1,80 @@
+the dog lives near the forest
+the dog searches for food
+the young dog runs across the field
+we observed a dog in nature
+the dog follows the scent
+the wolf lives near the forest
+the wolf searches for food
+the young wolf runs across the field
+we observed a wolf in nature
+the wolf follows the scent
+the cat lives near the forest
+the cat searches for food
+the young cat runs across the field
+we observed a cat in nature
+the cat follows the scent
+the fox lives near the forest
+the fox searches for food
+the young fox runs across the field
+we observed a fox in nature
+the fox follows the scent
+the car carries passengers
+the car travels along the route
+we board the car for a journey
+the car stops near the station
+the car moves through the city
+the bus carries passengers
+the bus travels along the route
+we board the bus for a journey
+the bus stops near the station
+the bus moves through the city
+the train carries passengers
+the train travels along the route
+we board the train for a journey
+the train stops near the station
+the train moves through the city
+the truck carries passengers
+the truck travels along the route
+we board the truck for a journey
+the truck stops near the station
+the truck moves through the city
+the apple grows on a tree
+the apple tastes sweet when ripe
+we eat a fresh apple for breakfast
+the apple contains seeds
+we buy a apple at the market
+the pear grows on a tree
+the pear tastes sweet when ripe
+we eat a fresh pear for breakfast
+the pear contains seeds
+we buy a pear at the market
+the orange grows on a tree
+the orange tastes sweet when ripe
+we eat a fresh orange for breakfast
+the orange contains seeds
+we buy a orange at the market
+the peach grows on a tree
+the peach tastes sweet when ripe
+we eat a fresh peach for breakfast
+the peach contains seeds
+we buy a peach at the market
+the river contains fresh or salt water
+the river flows across the landscape
+we walk beside the river at sunrise
+the river provides habitat for fish
+the water in the river reflects the sky
+the lake contains fresh or salt water
+the lake flows across the landscape
+we walk beside the lake at sunrise
+the lake provides habitat for fish
+the water in the lake reflects the sky
+the ocean contains fresh or salt water
+the ocean flows across the landscape
+we walk beside the ocean at sunrise
+the ocean provides habitat for fish
+the water in the ocean reflects the sky
+the stream contains fresh or salt water
+the stream flows across the landscape
+we walk beside the stream at sunrise
+the stream provides habitat for fish
+the water in the stream reflects the sky
