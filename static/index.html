@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LangLab · Research workbench</title><link rel="stylesheet" href="/style.css"><script defer src="/encoding.js"></script><script defer src="/language.js"></script><script defer src="/app.js?v=language-sync-2"></script><script defer src="/library.js"></script><script defer src="/tools.js"></script><script defer src="/corpus_tools.js"></script><script defer src="/scientific.js"></script><script defer src="/catalogue.js"></script><script defer src="/advanced.js"></script><script defer src="/contextual.js"></script><script defer src="/comparison.js"></script><script defer src="/phonology.js?v=ipa-replacement-3"></script><script defer src="/navigation.js"></script></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LangLab · Research workbench</title><link rel="stylesheet" href="/style.css"><script defer src="/encoding.js"></script><script defer src="/language.js"></script><script defer src="/app.js?v=language-sync-2"></script><script defer src="/library.js?v=parallel-search-fix-2"></script><script defer src="/tools.js"></script><script defer src="/corpus_tools.js"></script><script defer src="/scientific.js"></script><script defer src="/catalogue.js"></script><script defer src="/advanced.js"></script><script defer src="/contextual.js"></script><script defer src="/comparison.js"></script><script defer src="/phonology.js?v=ipa-replacement-3"></script><script defer src="/navigation.js"></script></head><body>
 <header class="workbench-header">
   <details id="accountMenu" class="account-menu">
     <summary id="accountMenuLabel">Account</summary>
@@ -154,13 +154,20 @@
   </details>
   <p id="editorStatus" role="status" class="fine"></p>
 </section>
-<section class="panel" id="parallelWelcome"><h2>Parallel corpora</h2><p>Open a saved parallel corpus from the corpus library, then align it and search either language. Passage search works without word-matching models after alignment.</p><button id="parallelGoLibrary" type="button">Open corpus library</button></section><section class="panel" id="parallelPanel" hidden>
+<section class="panel" id="parallelWelcome"><h2>Parallel corpora</h2>
+  <p>Upload corresponding text files for two languages. Sign in to save the corpus and its reviews. Sentence alignment starts automatically.</p>
+  <label>Corpus name<input id="parallelUploadName" maxlength="120" placeholder="My parallel corpus"></label>
+  <div class="two"><div><h3>Corpus 1</h3><label>Language<input id="parallelUploadLanguageA" list="parallelLanguageChoices" maxlength="30" placeholder="Choose or type a language"></label><label>Text files<input id="parallelUploadFilesA" type="file" accept=".txt,text/plain" multiple></label><p id="parallelUploadEncodingA" class="fine" role="status"></p></div>
+  <div><h3>Corpus 2</h3><label>Language<input id="parallelUploadLanguageB" list="parallelLanguageChoices" maxlength="30" placeholder="Choose or type a language"></label><label>Text files<input id="parallelUploadFilesB" type="file" accept=".txt,text/plain" multiple></label><p id="parallelUploadEncodingB" class="fine" role="status"></p></div></div>
+  <p class="fine">Choose the same number of files on each side. Files are paired in alphabetical filename order. Files must be UTF-8 or have a UTF-16 byte-order mark.</p>
+  <button id="parallelUpload" type="button">Create and align corpus</button> <button id="parallelGoLibrary" type="button">Open corpus library</button><p id="parallelUploadStatus" class="fine" role="status"></p>
+</section><section class="panel" id="parallelPanel" hidden>
   <h2>Parallel corpus <span id="parallelPairName"></span></h2>
   <p class="muted">Align translated documents, then search either language for words or phrases.</p>
   <p class="fine">Files are paired by their alphabetical order within each language; check the resulting file names. Automatic alignment may download a model. For already aligned files, use matching non-empty lines on both sides (up to 400 lines per file).</p><button id="alignParallel">Align documents automatically</button> <button id="alignParallelLines" type="button">Pair matching lines</button> <button id="parallelSummary" type="button" disabled>Show alignment summary</button> <button id="exportParallelAll" type="button" disabled>Export all pairs CSV</button> <button id="exportParallelExcel" type="button" disabled>Export all pairs Excel</button><p id="parallelStats" class="fine" role="status"></p>
   <label>Search language<select id="parallelSearchLanguage"></select></label>
   <label>Word or phrase<input id="parallelQuery" maxlength="100"></label>
-  <label class="check"><input type="checkbox" id="parallelSuggestWords"> Also suggest word correspondences (requires SimAlign and its model)</label><button id="searchParallel">Search passages</button> <button id="exportParallelSearch" type="button" disabled>Export shown results CSV</button>
+  <label class="check"><input type="checkbox" id="parallelSuggestWords" checked> Highlight suggested word correspondences (requires SimAlign and its model)</label><button id="searchParallel">Search passages</button> <button id="exportParallelSearch" type="button" disabled>Export shown results CSV</button>
   <p id="parallelStatus" role="status" class="fine"></p>
   <div id="parallelResults"></div>
 </section><div id="status" role="status" aria-live="polite">Load a corpus to begin.</div><div id="warnings" aria-live="polite"></div>

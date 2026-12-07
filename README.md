@@ -55,8 +55,10 @@ Open <http://127.0.0.1:8765> on the same computer. Stop the server with Ctrl+C. 
 1. In **Corpus library**, import a text file or choose a built-in sample. Check the detected language and tokenisation; select **Analyse corpus** if results have not yet been calculated.
 2. Use **Corpus results** for frequencies and the rank–frequency graph, or **Search and concordance** for occurrences in context.
 3. For learner corpora, select files under **Learner corpora** and analyse each document. Group comparisons accept a UTF-8 metadata CSV with a `file` column and a group column containing exact file names.
-4. For parallel corpora, sign in, create a parallel corpus with equal numbers of files for the two languages, and open it. Files are paired in alphabetical filename order. Choose automatic alignment or pair matching lines in already aligned files. Check each suggestion before treating it as a translation.
+4. For parallel corpora, sign in and open **Parallel corpora**. Upload equal numbers of text files under Corpus 1 and Corpus 2, choose their languages and select **Create and align corpus**. Files are saved to your library and paired in alphabetical filename order. Automatic sentence alignment starts when a parallel corpus opens; you can also pair matching lines in already aligned files. Check each suggestion before treating it as a translation.
 5. Use **Research question** to search online metadata. Crossref searches send the question to Crossref; external article access depends on the publisher or your institution.
+
+Parallel search highlights the matching words in the source passage and, by default, suggested corresponding words in the paired passage. Word suggestions require SimAlign and its multilingual model; they are automatic suggestions and can be turned off for passage-only search.
 
 Parallel line pairing requires one non-empty corresponding passage on each line and equal line counts, up to 400 lines per document. Prepared alignments are held in memory and must be prepared again after restarting or changing files. Search shows up to 100 matches; all prepared pairs can be exported.
 

@@ -30,6 +30,39 @@ class ParallelTests(unittest.TestCase):
             result=parallel.search(1,2,'greetings','en','token')['results'][0]
         self.assertEqual((result['source'],result['target']),('greetings','salut'))
         self.assertTrue(result['reviewed']);self.assertEqual(result['review_notes'],'greetings = salut')
+    def test_highlights_only_aligned_occurrences_and_preserves_text(self):
+        pair = {'file_a':'a','file_b':'b','a':'📚 book, book!','b':'📖 livre, livre!','score':0.8}
+        class FakeTokenizer:
+            def __call__(self, row, **kwargs): return {'input_ids':[1] * len(row)}
+        class FakeAligner:
+            embed_loader = type('Loader', (), {'tokenizer':FakeTokenizer(), 'emb_model':type('Model', (), {'config':type('Config', (), {'max_position_embeddings':100})()})()})()
+            def get_word_aligns(self, source, target):
+                return {'itermax':[(1, 3)]}
+        with patch.object(parallel, 'CACHE', {(1,2):{'languages':['en','fr'],'pairs':[pair]}}), patch.object(parallel, 'WORD_ALIGNER', FakeAligner()), patch.object(library, 'operation', return_value={'reviews':[]}):
+            row = parallel.search(1,2,'book','en','token')['results'][0]
+        self.assertEqual(''.join(part['text'] for part in row['source_segments']), pair['a'])
+        self.assertEqual(''.join(part['text'] for part in row['target_segments']), pair['b'])
+        self.assertEqual([part['text'] for part in row['source_segments'] if part['highlight']], ['book','book'])
+        self.assertEqual([part['text'] for part in row['target_segments'] if part['highlight']], ['livre'])
+        self.assertEqual(row['matches'], ['livre'])
+
+    def test_translation_phrase_includes_unaligned_continuation(self):
+        target = parallel.words('La cérémonie de noces commence.')
+        links = [(0, 0), (1, 1), (2, 4), (3, 5)]
+        indices = parallel.phrase_targets(target, links, {1})
+        self.assertEqual(indices, [1, 2, 3])
+        segments = parallel.highlighted_segments('La cérémonie de noces commence.', set(indices))
+        self.assertEqual(''.join(part['text'] for part in segments if part['highlight']), 'cérémonie de noces')
+        self.assertEqual(parallel.phrase_targets(parallel.words('livre, autre'), [(0, 0)], {0}), [0])
+
+    def test_french_noun_phrase_with_competing_word_links(self):
+        target = parallel.words('À la cérémonie de noces, Claudio arrive.')
+        links = [(2, 2), (4, 0), (5, 1), (6, 4), (7, 5), (8, 6), (12, 3)]
+        indices = parallel.phrase_targets(target, links, {6}, 'fr')
+        parts = parallel.highlighted_segments('À la cérémonie de noces, Claudio arrive.', set(indices))
+        self.assertEqual(''.join(part['text'] for part in parts if part['highlight']), 'cérémonie de noces')
+        self.assertEqual(parallel.phrase_targets(target, links, {6}, 'en'), [4])
+
     def test_sentence_and_word_boundaries_across_scripts(self):
         self.assertEqual(parallel.sentences('📚他说话。她来了！\nأين الكتاب؟'),
                          ['📚他说话。', '她来了！', 'أين الكتاب؟'])

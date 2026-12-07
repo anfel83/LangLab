@@ -88,7 +88,7 @@ function projection(p) {
  for(const point of points){
   const group=draw(layer,'g',{tabindex:0,role:'button','aria-label':point.word});
   draw(group,'circle',{r:5,fill:point.queried?'#f4c783':'#96e5ad'});
-  if(points.length<=30 || point.queried) draw(group,'text',{x:8,y:-6,fill:'#ecf5ed'},point.similarity==null?point.word:`${point.word} · ${fmt(point.similarity,3)}`);
+  if(points.length<=150 || point.queried) draw(group,'text',{x:8,y:-6,fill:'#ecf5ed'},point.similarity==null?point.word:`${point.word} · ${fmt(point.similarity,3)}`);
   group.addEventListener('click',()=>{$('a').value=point.word;clearComparison();status(`Selected ${point.word} as word A.`)});
   nodes.push({group,point});
  }

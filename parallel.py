@@ -37,6 +37,55 @@ def words(text):
     return list(segments(text, BreakIterator.createWordInstance(Locale.getRoot())))
 
 
+def phrase_targets(tokens, links, source_indices, target_language=None):
+    """Include short unaligned continuations after a model-linked target word.
+
+    Other source links and punctuation bound the guess; this remains a suggestion.
+    """
+    anchors = {j for i, j in links if i in source_indices and 0 <= j < len(tokens)
+               and any(c.isalnum() for c in tokens[j])}
+    linked = {j for _, j in links}
+    result = set(anchors)
+    for anchor in anchors:
+        for j in range(anchor + 1, min(len(tokens), anchor + 4)):
+            if j in linked or not any(c.isalnum() for c in tokens[j]):
+                break
+            result.add(j)
+    # French noun + de + noun can express one translation (e.g. "cérémonie de noces").
+    # The word aligner may link its components to unrelated source words.
+    if str(target_language or '').lower().split('-')[0] in ('fr', 'french', 'français'):
+        for anchor in anchors:
+            if anchor >= 2 and tokens[anchor - 1].casefold() == 'de' and any(c.isalpha() for c in tokens[anchor - 2]):
+                result.update((anchor - 2, anchor - 1))
+    return sorted(result)
+
+def highlighted_segments(text, indices):
+    """Preserve the exact passage while marking the ICU tokens at these indices."""
+    source = UnicodeString(text)
+    iterator = BreakIterator.createWordInstance(Locale.getRoot())
+    iterator.setText(source)
+    start = iterator.first()
+    token_index = 0
+    result = []
+    for end in iterator:
+        part = str(source[start:end])
+        stripped = part.strip()
+        if stripped:
+            leading = len(part) - len(part.lstrip())
+            trailing = len(part.rstrip())
+            if leading: result.append({'text': part[:leading], 'highlight': False})
+            result.append({'text': part[leading:trailing], 'highlight': token_index in indices})
+            if trailing < len(part): result.append({'text': part[trailing:], 'highlight': False})
+            token_index += 1
+        elif part:
+            result.append({'text': part, 'highlight': False})
+        start = end
+    for position in range(1, len(result) - 1):
+        part = result[position]
+        if part['text'].isspace() and result[position - 1]['highlight'] and result[position + 1]['highlight']:
+            part['highlight'] = True
+    return result
+
 def query_indices(tokens, query):
     folded = [normalize('NFC', token).casefold() for token in tokens]
     size = len(query)
@@ -188,6 +237,7 @@ def search(user_id, corpus_id, query, language=None, token=None, suggest_words=T
         for pair, tokens, indices in matching:
             translated = words(pair[target])
             matches = []
+            targets = []
             estimate_available = suggest_words and bool(pair[target]) and len(tokens) <= 150 and len(translated) <= 150
             if estimate_available:
                 tokenizer = WORD_ALIGNER.embed_loader.tokenizer
@@ -197,11 +247,13 @@ def search(user_id, corpus_id, query, language=None, token=None, suggest_words=T
                 estimate_available = all(size <= limit for size in sizes)
             if estimate_available:
                 links = WORD_ALIGNER.get_word_aligns(tokens, translated)['itermax']
-                targets = sorted({j for i, j in links if i in indices and any(c.isalnum() for c in translated[j])})
+                targets = phrase_targets(translated, links, indices, second if language == first else first)
                 matches = [translated[j] for j in targets]
             results.append({'source': pair[source], 'target': pair[target],
                             'source_file': pair['file_' + source], 'target_file': pair['file_' + target],
                             'matches': matches, 'estimate_available': estimate_available,
+                            'source_segments': highlighted_segments(pair[source], indices),
+                            'target_segments': highlighted_segments(pair[target], set(targets)),
                             'reviewed': pair['reviewed'], 'review_notes': pair['review_notes']})
     return {'results': results, 'total': total, 'truncated': total > len(results), 'word_matching': suggest_words,
             'alignment_type':alignment.get('alignment_type','semantic'), 'source_language': language, 'target_language': second if language == first else first,

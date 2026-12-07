@@ -187,7 +187,7 @@ lib('logout').addEventListener('click', () => libRun(async () => {
     lib('parallelQuery').value = '';
     for (const id of ['contextualA', 'contextualB', 'contextualTargetA', 'contextualTargetB']) lib(id).value = '';
     resetContextual();
-    for (const id of ['upload', 'filesA', 'filesB', 'parallelLanguageA', 'parallelLanguageB', 'addFiles', 'ctReference', 'scientificReference', 'catalogueFiles', 'catalogueLocalName', 'catalogueDatasetURL', 'catalogueVersion', 'catalogueLicence', 'catalogueLanguage']) {
+    for (const id of ['upload', 'filesA', 'filesB', 'parallelLanguageA', 'parallelLanguageB', 'parallelUploadName', 'parallelUploadLanguageA', 'parallelUploadLanguageB', 'parallelUploadFilesA', 'parallelUploadFilesB', 'addFiles', 'ctReference', 'scientificReference', 'catalogueFiles', 'catalogueLocalName', 'catalogueDatasetURL', 'catalogueVersion', 'catalogueLicence', 'catalogueLanguage']) {
         lib(id).value = '';
     }
     workingCorpusName = '';
@@ -228,6 +228,29 @@ async function files(input, language, fallback='', statusId='filesEncodingStatus
 function folderValue(id) {
     return lib(id).value ? Number(lib(id).value) : null;
 }
+
+lib('parallelUpload').addEventListener('click', () => libRun(async () => {
+    const report = message => { lib('parallelUploadStatus').textContent = message; };
+    if (!account) throw Error('Sign in from the Account menu to create a parallel corpus.');
+    if (!canSwitchWorkingCorpus()) return;
+    const first = lib('parallelUploadLanguageA').value.trim();
+    const second = lib('parallelUploadLanguageB').value.trim();
+    const a = lib('parallelUploadFilesA'), b = lib('parallelUploadFilesB');
+    if (!first || !second) throw Error('Enter both corpus languages.');
+    if (!a.files.length || a.files.length !== b.files.length) throw Error('Choose the same number of files for both corpora.');
+    const documents = await files(a, first, '', 'parallelUploadEncodingA');
+    documents.push(...await files(b, second, '', 'parallelUploadEncodingB'));
+    report('Saving corpus and starting alignment…');
+    const result = await callLib('/api/library/create', {
+        name: lib('parallelUploadName').value.trim() || `${first} – ${second} parallel corpus`,
+        kind: 'parallel', folder_id: null, documents,
+    });
+    await refreshLibrary();
+    lib('savedCorpora').value = String(result.id);
+    report('Corpus saved. Automatic alignment is running; see the status below.');
+    await openSavedCorpus(result.id);
+    report(alignedParallel ? 'Corpus saved and aligned.' : 'Corpus saved. See the alignment status below.');
+}, message => { lib('parallelUploadStatus').textContent = message; }));
 
 lib('saveCorpus').addEventListener('click', () => libRun(async () => {
     if (!canSwitchWorkingCorpus()) return;
@@ -295,6 +318,10 @@ async function openSavedCorpus(id, mode = lib('mode').value) {
         lib('corpus').value = '';
         lib('corpus').dispatchEvent(new Event('input'));
         refreshActiveCorpus();
+        alignedParallel = null;
+        await llDualOverview();
+        try { await loadParallelAlignment('semantic'); }
+        catch (error) { parallelStatus(`Automatic alignment failed: ${error.message} You can retry alignment.`); }
     } else {
         lib('mode').value = data.source?.tokenisation || mode;
         syncWorkingText();
@@ -338,7 +365,7 @@ lib('openCorpus').addEventListener('click',openSelectedCorpus);
 lib('savedCorpora').addEventListener('change',openSelectedCorpus);
 
 function syncWorkingText() {
-    if (editingCorpus.corpus.kind !== 'single') return;
+    if (editingCorpus.corpus.kind !== 'single') {llDualOverview(); return;}
     lib('corpus').value = editingCorpus.documents.map(doc => doc.text).join('\n\n');
     lib('corpus').dispatchEvent(new Event('input'));
     const labels=[...new Set(editingCorpus.documents.map(doc=>doc.language).filter(Boolean))];
@@ -348,6 +375,7 @@ function syncWorkingText() {
 }
 
 function closeEditor() {
+    llClearOverview();
     openedParallel = alignedParallel = editingCorpus = null;parallelExportData=null;lib('exportParallelSearch').disabled=true;lib('parallelSummary').disabled=true;lib('exportParallelAll').disabled=true;lib('exportParallelExcel').disabled=true;lib('parallelStats').textContent='';
     editorDocumentId = null;
     lib('corpusEditor').hidden = true;
@@ -541,6 +569,7 @@ function parallelCard(lines) {
 async function loadParallelAlignment(method){
     if (!openedParallel) throw Error('Open a parallel corpus first.');
     parallelStatus(method==='lines'?'Pairing corresponding lines…':'Aligning documents. The first run may take several minutes.');
+    alignedParallel = null; lib('parallelResults').replaceChildren();
     parallelExportData=null;lib('exportParallelSearch').disabled=true;lib('parallelSummary').disabled=true;lib('exportParallelAll').disabled=true;lib('exportParallelExcel').disabled=true;lib('parallelStats').textContent='';
     alignedParallel = await callLib('/api/parallel/align', {id: openedParallel.corpus.id,method});
     lib('parallelSummary').disabled=false;lib('exportParallelAll').disabled=false;lib('exportParallelExcel').disabled=false;
@@ -595,12 +624,30 @@ lib('searchParallel').addEventListener('click', () => libRun(async () => {
     if (language !== lib('parallelSearchLanguage').value) return;
     parallelExportData=result;lib('exportParallelSearch').disabled=!result.results.length;
     const first = displayLanguage(result.source_language), second = displayLanguage(result.target_language);
-    lib('parallelResults').replaceChildren(...result.results.map(row => parallelCard([
-        `${first} · ${row.source_file}: ${row.source}`, `${second} · ${row.target_file}: ${row.target}`,
-        row.reviewed ? 'Passages: verified user correction.' : result.alignment_type==='lines' ? 'Passages: paired by line position, not yet verified.' : 'Passages: automatic alignment.',
-        ...(row.review_notes ? [`Verified review notes: ${row.review_notes}`] : []),
-        ...(!result.word_matching ? [] : !row.target ? ['No aligned passage on the other side.'] : [row.estimate_available ? `Suggested correspondence: ${row.matches.join(', ') || 'none found'}` : 'Passage too long for word matching.']),
-    ])));
+    function passage(label, filename, segments, fallback) {
+        const line = document.createElement('p');
+        line.textContent = `${label} · ${filename}: `;
+        for (const segment of segments) {
+            if (segment.highlight) {
+                const mark = document.createElement('mark');
+                mark.textContent = segment.text;
+                line.append(mark);
+            } else line.append(document.createTextNode(segment.text));
+        }
+        if (!segments.length && fallback) line.append(document.createTextNode(fallback));
+        return line;
+    }
+    lib('parallelResults').replaceChildren(...result.results.map(row => {
+        const card = document.createElement('div');
+        card.className = 'parallel-result';
+        card.append(passage(first, row.source_file, row.source_segments, ''),
+                    passage(second, row.target_file, row.target_segments, '(no matching passage)'));
+        function note(text) { const p = document.createElement('p'); p.textContent = text; card.append(p); }
+        note(row.reviewed ? 'Passages: verified user correction.' : result.alignment_type === 'lines' ? 'Passages: paired by line position, not yet verified.' : 'Passages: automatic alignment.');
+        if (row.review_notes) note(`Verified review notes: ${row.review_notes}`);
+        if (result.word_matching && row.target) note(row.estimate_available ? `Suggested correspondence: ${row.matches.join(', ') || 'none found'}` : 'Passage too long for word matching.');
+        return card;
+    }));
     parallelStatus(result.total ? `${result.total} matching passage(s)${result.truncated ? '; showing the first 100' : ''}. ${result.word_matching ? 'Word suggestions are automatic; review them in context.' : 'Passage search only.'}` : 'No matches found.');
 }, parallelStatus));
 
@@ -618,3 +665,167 @@ lib('parallelSearchLanguage').addEventListener('change', () => {
 });
 
 refreshLibrary().catch(() => {});
+
+
+function llClearOverview(){
+    lib('llDualOverview')?.remove();
+    document.body.classList.remove('ll-dual');
+}
+
+async function llDualOverview(){
+    if(!openedParallel)return;
+    llClearOverview();
+
+    const panel=element('div');
+    panel.id='llDualOverview';
+    lib('metrics').after(panel);
+    document.body.classList.add('ll-dual');
+
+    const grid=element('div');
+    grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px';
+    panel.append(grid);
+
+    const groups=new Map();
+    const reports=new Map();
+
+    for(const d of openedParallel.documents){
+        if(!groups.has(d.language))groups.set(d.language,[]);
+        groups.get(d.language).push(d);
+    }
+
+    await Promise.all([...groups].map(async ([language,docs],i)=>{
+        const card=element('article',null,'panel');
+        const out=element('div');
+        const mode=element('select');
+
+        mode.append(
+            new Option('Unicode words','unicode'),
+            new Option('Pre-segmented text','segmented')
+        );
+
+        card.append(element('h3',displayLanguage(language)),mode,out);
+        grid.append(card);
+
+        let generation=0;
+
+        async function analyse(){
+            const run=++generation;
+            reports.delete(language);
+            out.textContent='Analysing…';
+
+            try{
+                const r=await api('/api/analyse',{
+                    text:docs.map(d=>d.text).join('\n\n'),
+                    language,
+                    mode:mode.value,
+                    fold:lib('fold').checked,
+                    strip_headers:lib('stripHeaders').checked
+                });
+
+                if(!panel.isConnected||run!==generation)return;
+
+                const m=element('div',null,'metrics');
+                const f=element('div',null,'chart');
+                const z=element('div',null,'chart');
+
+                m.id='llm'+i;
+                f.id='llf'+i;
+                z.id='llz'+i;
+
+                m.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';
+
+                out.replaceChildren(
+                    m,element('h3','Word frequency'),f,
+                    element('h3','Rank–frequency'),z
+                );
+
+                metrics(m.id,[
+                    ['Tokens',count(r.tokens)],
+                    ['Types',count(r.types)],
+                    ['Segments',count(r.sentences)],
+                    ['Entropy · bits',fmt(r.entropy)],
+                    ['Type/token ratio',fmt(r.ttr)],
+                    ['Hapax types',count(r.hapax)]
+                ]);
+
+                bars(f.id,r.rows.slice(0,15),'count','Count');
+
+                const svg=chart(z.id,440,250,'Rank-frequency');
+                const a=Math.max(.1,Math.log10(r.types));
+                const b=Math.max(.1,Math.log10(r.rows[0].count));
+                const x=v=>50+v/a*370;
+                const y=v=>210-v/b*190;
+
+                for(let j=0;j<=4;j++){
+                    const xx=j*a/4,yy=j*b/4;
+                    draw(svg,'line',{x1:x(xx),x2:x(xx),y1:20,y2:210,stroke:'currentColor',opacity:.15});
+                    draw(svg,'line',{x1:50,x2:420,y1:y(yy),y2:y(yy),stroke:'currentColor',opacity:.15});
+                    draw(svg,'text',{x:x(xx),y:226,'text-anchor':'middle'},fmt(xx,1));
+                    draw(svg,'text',{x:44,y:y(yy)+4,'text-anchor':'end'},fmt(yy,1));
+                }
+
+                draw(svg,'text',{x:235,y:244,'text-anchor':'middle'},'log10(rank)');
+                draw(svg,'text',{x:12,y:115,transform:'rotate(-90 12 115)','text-anchor':'middle'},'log10(count)');
+
+                const step=Math.max(1,Math.ceil(r.rows.length/1000));
+
+                r.rows.forEach((v,j)=>{
+                    if(j%step===0||j===r.rows.length-1)
+                        draw(svg,'circle',{
+                            cx:x(Math.log10(v.rank)),
+                            cy:y(Math.log10(v.count)),
+                            r:2,fill:'#a78bfa'
+                        });
+                });
+
+                out.append(element('p',
+                    `Most frequent: ${r.rows[0].word} (${count(r.rows[0].count)}). `+
+                    (r.fit?`Slope ${fmt(r.fit.slope)}; R² ${fmt(r.fit.r2)}.`:'Fit unavailable.'),
+                    'fine'
+                ));
+
+                for(const w of r.warnings||[])
+                    out.append(element('p',w,'fine'));
+
+                reports.set(language,{language,report:r});
+
+            }catch(e){
+                if(panel.isConnected&&run===generation)
+                    out.textContent='Analysis unavailable: '+e.message;
+            }
+        }
+
+        mode.onchange=analyse;
+        await analyse();
+    }));
+
+    if(!panel.isConnected)return;
+
+    const json=element('button','Export both reports JSON');
+
+    json.onclick=()=>{
+        if(reports.size===groups.size)
+            download('parallel-overview.json',
+                JSON.stringify([...reports.values()],null,2),
+                'application/json');
+        else alert('Both sides must finish analysis.');
+    };
+
+    panel.append(json);
+}
+
+const llDualStyle=element('style');
+
+llDualStyle.textContent=`
+.ll-dual #metrics,
+.ll-dual #source,
+.ll-dual #export,
+.ll-dual #csv,
+.ll-dual[data-area="Corpus results"] .workspace>.two:has(#frequency),
+.ll-dual[data-area="Corpus results"] section:has(#frequencyRows),
+.ll-dual[data-area="Corpus results"] section:has(#ngramRows),
+.ll-dual[data-area="Corpus results"] #parallelPanel{
+    display:none!important
+}`;
+
+document.head.append(llDualStyle);
