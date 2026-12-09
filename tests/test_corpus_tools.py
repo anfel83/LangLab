@@ -28,6 +28,12 @@ class CorpusToolsTests(unittest.TestCase):
         self.assertTrue(first['truncated']);self.assertFalse(second['truncated'])
         self.assertTrue(all(x['file']=='two' for x in second['rows']))
         self.assertEqual(second['rows'][0]['offset'],250)
+    def test_collocates_support_more_than_200000_tokens(self):
+        data=explore({'documents':[{'name':'one','text':'cat dog. '*100001}],
+                      'tool':'collocates','node':'dog','window':1})
+        self.assertEqual(data['occurrences'],100001)
+        self.assertEqual(data['rows'][0]['count'],100001)
+
     def test_collocates_do_not_cross_file_or_sentence(self):
         data=explore({**self.base,'tool':'collocates','node':'dog','window':1})
         self.assertEqual(data['occurrences'],2)

@@ -2,6 +2,7 @@
 from importlib.metadata import version
 
 import regex
+from language_compat import coverage, UNSPACED, word_boundaries
 
 import parallel
 from engine import InputError, vector_calculation
@@ -17,8 +18,10 @@ def target_span(text, target, label):
     if not isinstance(target, str) or not target.strip() or len(target) > 200:
         raise InputError(f'Enter a word or phrase to compare in passage {label}.')
     exact = target.strip()
-    pattern = regex.compile(r'(?<!\w)' + regex.escape(exact) + r'(?!\w)', regex.IGNORECASE | regex.FULLCASE)
-    spans = list(pattern.finditer(text))
+    boundaries = word_boundaries(text) if UNSPACED.search(text) else None
+    expression = regex.escape(exact) if boundaries is not None else r'(?<!\w)' + regex.escape(exact) + r'(?!\w)'
+    pattern = regex.compile(expression, regex.IGNORECASE | regex.FULLCASE)
+    spans = [m for m in pattern.finditer(text) if boundaries is None or (m.start() in boundaries and m.end() in boundaries)]
     if len(spans) != 1:
         raise InputError(f'The target in passage {label} must occur exactly once. Shorten the passage or use a more specific phrase.')
     return spans[0].span()
@@ -31,6 +34,12 @@ def compare(request):
     texts = [passage(request.get('a'), 'A'), passage(request.get('b'), 'B')]
     targets = [target_span(text, request.get('target_' + key), key.upper())
                for text, key in zip(texts, ('a', 'b'))] if mode == 'targets' else None
+    languages = [request.get('language_a'), request.get('language_b')]
+    checked = coverage(parallel.MODEL_ID, languages)
+    if any(x is not None for x in languages) and checked['unsupported']:
+        raise InputError(checked['message']+' Choose supported passage languages.')
+    if all(x is None for x in languages):
+        checked = {**checked,'status':'unverified','unsupported':[],'message':'Passage languages not declared; coverage not checked.'}
     with parallel.LOCK:
         try:
             encoder = parallel.get_models()
@@ -62,7 +71,7 @@ def compare(request):
             method = 'Transformers final-layer subword mean over each selected target'
     a, b = vectors
     return {
-        'method': method, 'mode': mode, 'model': parallel.MODEL_ID, 'revision': parallel.MODEL_REVISION,
+        'language_coverage': checked, 'method': method, 'mode': mode, 'model': parallel.MODEL_ID, 'revision': parallel.MODEL_REVISION,
         'dimensions': len(a), 'model_tokens': lengths,
         'libraries': {package: version(package) for package in ('sentence-transformers', 'transformers', 'torch')},
         'targets': [text[start:end] for text, (start, end) in zip(texts, targets)] if targets is not None else None,

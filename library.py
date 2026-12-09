@@ -333,7 +333,7 @@ def operation(path,p,token, *, source_metadata=None):
             corpora=[dict(x) for x in db.execute('SELECT id,name,kind,folder_id,created FROM corpora WHERE user_id=? ORDER BY id DESC',(uid,))]
             preference = db.execute('SELECT hide_username FROM preferences WHERE user_id=?', (uid,)).fetchone()
             return {'username':user['username'], 'hide_username':bool(preference and preference['hide_username']),
-                    'is_admin': is_administrator(db, uid), 'folders':folders,'corpora':corpora}
+                    'is_admin': is_administrator(db, uid), 'folders':folders,'corpora':corpora, 'whole_corpora': __import__('whole_corpus').groups(db,uid)}
         if path=='/api/library/folder':
             name=required(p.get('name'),'Folder name')
             try: db.execute('INSERT INTO folders(user_id,name) VALUES(?,?)',(uid,name))

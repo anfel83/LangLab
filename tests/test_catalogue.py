@@ -30,13 +30,13 @@ class CatalogueTests(unittest.TestCase):
     def test_entries(self):
         self.assertEqual(len(catalogue.ENTRIES),len(catalogue.BY_ID))
         direct=[e for e in catalogue.ENTRIES if e['id'].startswith('ud-') and 'download' in e]
-        self.assertEqual(len(direct),8)
+        self.assertEqual(len(direct),12)
         for e in direct:
             self.assertTrue(e['download'].startswith('https://raw.githubusercontent.com/UniversalDependencies/'))
             self.assertIn('/r2.18/',e['download'])
         self.assertEqual(len([e for e in catalogue.ENTRIES if e.get('format') == 'brown']), 15)
         self.assertEqual({e['hf_config'] for e in catalogue.ENTRIES if 'hf_config' in e},
-                         {f'20231101.{language}' for language in ('en', 'fr', 'de', 'es', 'pt', 'it')})
+                         {f'20231101.{language}' for language in ('en', 'fr', 'de', 'es', 'pt', 'it', 'nl', 'sv', 'fi', 'ar', 'zh', 'ja')})
 
     def test_wikipedia_preserves_articles_and_attribution(self):
         with patch.object(catalogue, 'download', return_value=WIKI_FIXTURE) as fetch:

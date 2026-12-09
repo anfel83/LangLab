@@ -37,6 +37,13 @@ class CorpusTests(unittest.TestCase):
         for p in ({'text':''},{'text':'!!!'},{'text':'a','fold':'true'},{'text':'a','mode':'bad'}):
             with self.assertRaises(InputError):Corpus.from_request(p)
         self.assertIsNone(Corpus.from_request({'text':'a b c'}).report()['fit'])
+    def test_corpus_can_exceed_old_token_and_type_caps(self):
+        corpus=Corpus.from_request({'text':'word '*200001})
+        self.assertEqual(corpus.counts['word'],200001)
+        words=[f'word{i}' for i in range(30001)]
+        corpus=Corpus.from_request({'text':' '.join(words)})
+        self.assertEqual(len(corpus.counts),30001)
+
     def test_headers_and_ngrams(self):
         c=Corpus.from_request({'text':'<ICLE-GE-AUG-0008.1> The cat sat. The cat slept.'})
         self.assertNotIn('icle',c.counts)

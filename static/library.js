@@ -1,7 +1,7 @@
 'use strict';
 
 const lib = id => document.getElementById(id);
-let openedParallel = null, alignedParallel = null, editingCorpus = null;
+let openedParallel = null, alignedParallel = null, editingCorpus = null, wholeCorpus = null;
 let account = null, libraryBusy = false, editorDocumentId = null, workingCorpusName = 'English sample', parallelExportData=null;
 const libStatus = message => { lib('libraryStatus').textContent = message; };
 const accountStatus = message => { lib('accountStatus').textContent = message; };
@@ -60,14 +60,25 @@ async function refreshLibrary() {
     populateFolders(lib('editCorpusFolder'), account.folders);
     const select = lib('savedCorpora'), current = select.value;
     const group = lib('savedCorpusOptions');
-    group.replaceChildren(...account.corpora.map(corpus => {
+    const allWhole=account.whole_corpora||[], parts=new Set(allWhole.flatMap(g=>g.member_ids));
+    const partGroup=lib('storedPartOptions');
+    const makeOption=corpus=>{
         const folder = account.folders.find(f => f.id === corpus.folder_id);
         return new Option(`${folder ? folder.name + ' / ' : ''}${corpus.name} (${corpus.kind})`, String(corpus.id));
-    }));
+    };
+    group.replaceChildren(...allWhole.map(g=>{
+        const folder=account.folders.find(f=>f.id===g.folder_id);
+        return new Option(`${folder?folder.name+' / ':''}${g.name} · ${count(g.document_count)} documents`, 'whole:'+g.id);
+    }),...account.corpora.filter(c=>!parts.has(c.id)).map(makeOption));
+    const stored=account.corpora.filter(c=>parts.has(c.id));
+    partGroup.replaceChildren(...stored.filter(c=>lib('showStoredParts').checked||String(c.id)===current).map(makeOption));
+    partGroup.hidden=!partGroup.children.length;
+    lib('showStoredPartsLabel').hidden=!stored.length;
     group.hidden = !group.children.length;
     if ([...select.options].some(option => option.value === current)) select.value = current;
 }
 
+lib('showStoredParts').addEventListener('change',()=>libRun(refreshLibrary));
 function registrationMode(enabled) {
     const fields = lib('registrationFields');
     fields.hidden = fields.disabled = !enabled;
@@ -170,7 +181,7 @@ lib('logout').addEventListener('click', () => libRun(async () => {
     account = null;
     showAccount();
     closeEditor();
-    lib('savedCorpusOptions').replaceChildren();
+    lib('savedCorpusOptions').replaceChildren();lib('storedPartOptions').replaceChildren();lib('storedPartOptions').hidden=true;lib('showStoredPartsLabel').hidden=true;lib('showStoredParts').checked=false;
     lib('savedCorpusOptions').hidden = true;
     lib('savedCorpora').value = 'sample:en';
     lib('authBox').reset();
@@ -331,6 +342,20 @@ async function openSavedCorpus(id, mode = lib('mode').value) {
     editorStatus('Corpus open. Choose a document to edit or highlight.');
 }
 
+async function openWholeCorpus(id) {
+    const g=await callLib('/api/library/whole/info',{corpus_group:id});
+    closeEditor();lib('learnerFiles').value='';
+    lib('corpus').value='';lib('corpus').dispatchEvent(new Event('input'));
+    wholeCorpus=g;workingCorpusName=g.name;
+    lib('corpus').readOnly=true;
+    lib('corpus').placeholder='Whole corpus stored locally. Preview is below; select a storage part only for individual-document editing.';
+    lib('mode').value=g.mode;
+    setCorpusLanguage(g.language,`Declared dataset language: ${displayLanguage(g.language)}.`);
+    selectCurrentScientificCorpus();refreshActiveCorpus();
+    status('Analysing all stored documents…');
+    try {showReport(await api('/api/analyse',input()));status('Whole corpus analysed.');}
+    catch(error){status(`Whole corpus open; analysis failed: ${error.message}`,true);}
+}
 let lastOpenedCorpusChoice='sample:en';
 async function openSelectedCorpus(){
     const select=lib('savedCorpora');
@@ -354,6 +379,8 @@ async function openSelectedCorpus(){
         const id = example?.id ?? await createExamplePair();
         lib('savedCorpora').value = String(id);
         await openSavedCorpus(id);
+    } else if (choice.startsWith('whole:')) {
+        await openWholeCorpus(Number(choice.slice(6)));
     } else if (choice) {
         await openSavedCorpus(Number(choice));
     }
@@ -375,6 +402,7 @@ function syncWorkingText() {
 }
 
 function closeEditor() {
+    wholeCorpus=null;lib('corpus').readOnly=false;lib('corpus').placeholder='Paste corpus here';
     llClearOverview();
     openedParallel = alignedParallel = editingCorpus = null;parallelExportData=null;lib('exportParallelSearch').disabled=true;lib('parallelSummary').disabled=true;lib('exportParallelAll').disabled=true;lib('exportParallelExcel').disabled=true;lib('parallelStats').textContent='';
     editorDocumentId = null;
@@ -591,6 +619,7 @@ async function loadParallelAlignment(method){
         details.append(save,feedback);card.append(details);return card;
     }));
     parallelStatus(`${alignedParallel.pairs.length} pairs prepared (${alignedParallel.method}). Review the matches and search either language.`);
+    if(alignedParallel.language_coverage) lib('parallelStatus').textContent+=' '+alignedParallel.language_coverage.message;
 }
 lib('alignParallel').addEventListener('click',()=>libRun(()=>loadParallelAlignment('semantic'),parallelStatus));
 lib('alignParallelLines').addEventListener('click',()=>libRun(()=>loadParallelAlignment('lines'),parallelStatus));
@@ -649,6 +678,7 @@ lib('searchParallel').addEventListener('click', () => libRun(async () => {
         return card;
     }));
     parallelStatus(result.total ? `${result.total} matching passage(s)${result.truncated ? '; showing the first 100' : ''}. ${result.word_matching ? 'Word suggestions are automatic; review them in context.' : 'Passage search only.'}` : 'No matches found.');
+    if(result.word_coverage?.unsupported?.length) lib('parallelStatus').textContent+=' Word suggestions unavailable: '+result.word_coverage.message;
 }, parallelStatus));
 
 lib('exportParallelSearch').addEventListener('click',()=>{

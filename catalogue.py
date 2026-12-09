@@ -48,6 +48,8 @@ ENTRIES = [
     *(wikipedia(code, label) for code, label in [
         ('en', 'English'), ('fr', 'French'), ('de', 'German'), ('es', 'Spanish'),
         ('pt', 'Portuguese'), ('it', 'Italian'),
+        ('nl', 'Dutch'), ('sv', 'Swedish'), ('fi', 'Finnish'),
+        ('ar', 'Arabic'), ('zh', 'Chinese'), ('ja', 'Japanese'),
     ]),
     ud('en','English-EWT','en_ewt','English','CC BY-SA 4.0','Web'),
     ud('fr','French-GSD','fr_gsd','French','CC BY-SA 4.0','Mixed'),
@@ -57,6 +59,10 @@ ENTRIES = [
     ud('nl','Dutch-Alpino','nl_alpino','Dutch','CC BY-SA 4.0','Mixed',readme='README.txt'),
     ud('sv','Swedish-Talbanken','sv_talbanken','Swedish','CC BY-SA 4.0','News, nonfiction'),
     ud('fi','Finnish-TDT','fi_tdt','Finnish','CC BY-SA 4.0','Mixed',readme='README.txt'),
+    ud('it','Italian-ISDT','it_isdt','Italian','CC BY-NC-SA 3.0','Mixed'),
+    ud('ar','Arabic-PADT','ar_padt','Arabic','CC BY-NC-SA 3.0','News'),
+    ud('zh','Chinese-GSD','zh_gsd','Chinese','CC BY-SA 4.0','Traditional Chinese news and web'),
+    ud('ja','Japanese-GSD','ja_gsd','Japanese','CC BY-SA 4.0','News, blogs'),
     entry('ud-all','Universal Dependencies — all treebanks','Multilingual','Annotated treebank','https://universaldependencies.org/download.html','Source directory','All releases and languages; individual treebank terms vary. CoNLL-U needs conversion to plain text for manual import.'),
     entry('opus','OPUS — all parallel corpora','Multilingual','Parallel','https://opus.nlpl.eu/corpora','Source directory','Browse individual collections, language pairs, releases and formats. Select permitted text extracts; this importer does not preserve alignments.'),
     entry('leipzig','Leipzig Corpora Collection','Multilingual','General text','https://cls.wortschatz-leipzig.de/en','Source directory','Download a chosen corpus; extract sentence text, not numeric IDs or frequency lists.'),
@@ -203,7 +209,8 @@ def brown_documents(raw, prefix):
     return docs
 
 
-def import_wikipedia(entry, p, token):
+def import_wikipedia(entry, p, token, *, save=None):
+    save = library.operation if save is None else save
     amount = integer(p.get('article_count', 10), 'Number of articles', 1, 100)
     start = integer(p.get('start_article', 1), 'First article', 1, 10_000_000)
     query = urlencode({
@@ -237,7 +244,8 @@ def import_wikipedia(entry, p, token):
         attribution.append({'name': name, 'title': title, 'source': source, 'row': index + 1,
                             'sha256': hashlib.sha256(text.encode()).hexdigest()})
     combined = '\n\n'.join(doc['text'] for doc in documents)
-    Corpus.from_request({'text': combined, 'language': entry['language'], 'strip_headers': False})
+    if save is library.operation:
+        Corpus.from_request({'text': combined, 'language': entry['language'], 'strip_headers': False})
     metadata = {k: entry[k] for k in ('id','name','source','terms','attribution','licence','genre','version','language')}
     metadata.update(provider='Hugging Face Dataset Viewer', dataset='wikimedia/wikipedia',
                     config=entry['hf_config'], split='train', first_article=start, requested_articles=amount,
@@ -247,13 +255,14 @@ def import_wikipedia(entry, p, token):
                     imported_at=datetime.now(timezone.utc).isoformat(), tokenisation='unicode',
                     transformation='Extract full text fields from the response. One file per article.',
                     licence_note='Licence labels from the dataset card. Original article URLs provide per-article attribution.')
-    return library.operation('/api/library/create', {
+    return save('/api/library/create', {
         'name': f'{entry["name"]} · articles {start}–{start + len(documents) - 1}', 'kind': 'single',
         'folder_id': p.get('folder_id'), 'documents': documents,
     }, token, source_metadata=metadata)
 
 
-def import_corpus(p, token):
+def import_corpus(p, token, *, save=None):
+    save = library.operation if save is None else save
     library.get_user(token)  # authenticate before any download
     source_id = p.get('source_id')
     if not isinstance(source_id,str) or source_id not in BY_ID:
@@ -264,25 +273,27 @@ def import_corpus(p, token):
     if 'download' not in e:
         raise InputError('This source requires manual access. Import permitted plain text using the corpus library.')
     if 'hf_config' in e:
-        return import_wikipedia(e, p, token)
+        return import_wikipedia(e, p, token, save=save)
     raw = download(e['download'])
     if e.get('format') == 'brown':
         docs=brown_documents(raw,e['prefix'])
-        Corpus.from_request({'text':'\n\n'.join(d['text'] for d in docs),'language':'en','mode':'unicode','strip_headers':False})
+        if save is library.operation:
+            Corpus.from_request({'text':'\n\n'.join(d['text'] for d in docs),'language':'en','mode':'unicode','strip_headers':False})
         metadata={k:e[k] for k in ('id','name','source','terms','attribution','licence','genre','version','download','language','split')}
         metadata.update(imported_at=datetime.now(timezone.utc).isoformat(),source_sha256=hashlib.sha256(raw).hexdigest(),
                         documents=[{'name':d['name'],'sha256':hashlib.sha256(d['text'].encode()).hexdigest()} for d in docs],
                         transformation='Strip Brown POS tags and reconstruct spacing. One source sentence per line.',tokenisation='unicode')
-        return library.operation('/api/library/create',{'name':e['name'],'kind':'single','folder_id':p.get('folder_id'),'documents':docs},token,source_metadata=metadata)
+        return save('/api/library/create',{'name':e['name'],'kind':'single','folder_id':p.get('folder_id'),'documents':docs},token,source_metadata=metadata)
     text = sentence_text(raw)
     # Reject, rather than silently truncate, corpora that cannot fit current analysis limits.
-    Corpus.from_request({'text':text,'language':e['language'],'mode':'unicode','strip_headers':False})
+    if save is library.operation:
+        Corpus.from_request({'text':text,'language':e['language'],'mode':'unicode','strip_headers':False})
     metadata = {k:e[k] for k in ('id','name','source','terms','attribution','licence','genre','version','download','language')}
     metadata.update(imported_at=datetime.now(timezone.utc).isoformat(), split='test',
                     source_sha256=hashlib.sha256(raw).hexdigest(), imported_text_sha256=hashlib.sha256(text.encode()).hexdigest(),
                     transformation='Extract # text comments, one sentence per line; CoNLL-U annotations omitted.',
                     tokenisation='unicode', licence_note='Licence shown by upstream project; release-specific terms and attribution linked. User confirmed permitted use.')
-    return library.operation('/api/library/create', {'name':e['name']+' '+RELEASE+' test','kind':'single',
+    return save('/api/library/create', {'name':e['name']+' '+RELEASE+' test','kind':'single',
         'folder_id':p.get('folder_id'), 'documents':[{'name':e['id']+'-test.txt','language':e['language'],'text':text}]}, token, source_metadata=metadata)
 
 

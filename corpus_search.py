@@ -1,9 +1,10 @@
 """Bounded keyword and regular-expression search over the current corpus."""
 import regex
+from language_compat import UNSPACED, word_boundaries
 from bisect import bisect_left, bisect_right
 from engine import HEADER, MAX_CHARS, InputError
 
-def search(p):
+def search(p, *, result_limit=200):
     text=p.get('text'); query=p.get('query'); mode=p.get('search_mode','literal')
     if not isinstance(text,str) or not text or len(text)>MAX_CHARS: raise InputError('Load corpus text first.')
     if not isinstance(query,str) or not query or len(query)>500: raise InputError('Enter a search expression of at most 500 characters.')
@@ -12,7 +13,8 @@ def search(p):
     if any(type(x) is not bool for x in (case,whole,strip)): raise InputError('Invalid search option.')
     if strip: text=HEADER.sub(lambda m:' '*len(m.group()),text)
     expr=regex.escape(query) if mode=='literal' else query
-    if whole: expr=r'(?<!\w)(?:'+expr+r')(?!\w)'
+    boundaries = word_boundaries(text) if whole and p.get('mode','unicode') != 'segmented' and UNSPACED.search(text) else None
+    if whole and boundaries is None: expr=r'(?<!\w)(?:'+expr+r')(?!\w)'
     context=p.get('context_chars',80)
     if type(context) is not int or not 0<=context<=500: raise InputError('Context size must be 0–500 characters.')
     page_start=p.get('page_start',0)
@@ -22,9 +24,10 @@ def search(p):
         spans=[];total=0;first_omitted=None
         for m in pattern.finditer(text,timeout=3):
             if m.start()==m.end(): raise InputError('Search expressions must match at least one character.')
+            if boundaries is not None and (m.start() not in boundaries or m.end() not in boundaries): continue
             total+=1
             if total<=page_start: continue
-            if len(spans)<200: spans.append(m.span())
+            if len(spans)<result_limit: spans.append(m.span())
             elif first_omitted is None: first_omitted=m.span()
         more=total>page_start+len(spans)
         def parts(lo,hi):
@@ -39,10 +42,11 @@ def search(p):
             if cursor<hi: result.append({'text':text[cursor:hi].replace('\n',' '),'matched':False})
             return result
         rows=[]
-        for start,end in spans[:200]:
+        for start,end in spans:
             lo=max(0,start-context);hi=min(len(text),end+context)
             rows.append({'left':text[lo:start].replace('\n',' '),'match':text[start:end],'right':text[end:hi].replace('\n',' '),'offset':start,
                          'left_parts':parts(lo,start),'right_parts':parts(end,hi)})
+        if not spans:return {'results':rows,'passages':[],'total':total,'truncated':more,'sentence_truncated':False}
         # Sentence/line boundaries retain punctuation; each sentence is shown once.
         starts=[0];ends=[]
         for boundary in regex.finditer(r'(?<=[.!?。！？؟])(?:[ \t]+|\r?\n+)|\r?\n+',text):

@@ -112,10 +112,10 @@ def score(n, a, b):
     return 14 + math.log2(2*n/(a+b)) if n else None
 
 
-def grammatical(p, docs, sentences):
+def grammatical(p, docs, sentences, index=None):
     tool, fold = p['tool'], p.get('fold', True)
     minimum = integer(p.get('minimum', 2), 'minimum count', 1, 200000)
-    counts, profiles, examples = index_relations(sentences, fold)
+    counts, profiles, examples = index if index is not None else index_relations(sentences, fold)
     a = resolve(counts, p.get('node'), p.get('pos',''), fold)
     pa = profiles[a]
     # Marginals count relation events (not token occurrences); each arc contributes once per direction.

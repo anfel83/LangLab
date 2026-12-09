@@ -68,6 +68,29 @@ The library stores accounts, corpora and saved work in `data/library.sqlite3` by
 
 For local administration, run `python setup_admin.py`. The default administrator username is `admin`; set `LANGLAB_ADMIN_USERNAME` before running both the setup command and server to choose another name. New user registration through email requires SMTP configuration: `LANGLAB_SMTP_HOST`, `LANGLAB_SMTP_PORT`, `LANGLAB_SMTP_FROM`, `LANGLAB_SMTP_USER` and `LANGLAB_SMTP_PASSWORD`. Supply secrets through your environment or a secure local mechanism, not the repository. Some features can be explored without signing in.
 
+## Resource Manager
+
+Open **Resource Manager** in the analysis-area navigation, sign in, and select **Refresh resource status**. The corpus button opens the existing catalogue and licence-aware import tools. The local administrator can explicitly preload the models used by the existing GloVe, sentence encoder, Stanza and SimAlign workflows. Word2Vec is trained from the active corpus as before. eSpeak NG and optional SimAlign still require their existing installation procedures. The inventory reports installed package versions and models loaded in the current process; it does not certify cached weights, disk usage on other volumes, or offline operation. Downloads can take substantial storage and time; review provider terms first. No additional corpus provider or new embedding algorithm is introduced.
+
+**Backups:** the administrator can make a consistent SQLite snapshot, including all users and saved corpora, under `backups/` next to the active database (normally `data/backups/`). The directory must be private (0700 on Linux) and backups are created with mode 0600. These files are not encrypted; protect them and never commit or share them. To restore without overwriting existing data, stop the server and run:
+
+```bash
+python resource_manager.py data/backups/library-EXAMPLE.sqlite3 data/restored.sqlite3
+LANGLAB_DB_PATH="$PWD/data/restored.sqlite3" PYTHONHASHSEED=0 python app.py --port 8765
+```
+
+Substitute the real backup filename. The destination must not exist. This leaves the original database intact; reverting means stopping the server and starting with the original database setting. Backups cover the database, not external model caches, environment credentials, or files outside the library.
+
+**Credentials:** use the existing `LANGLAB_SMTP_*` environment variables (see `.env.example` for names only). The example is not automatically loaded; configure them using your local shell or secret manager. The resource screen reports whether each field is set, not whether authentication works. It does not store API credentials or add keyring integration. Keep private datasets and model caches outside the Git checkout or in ignored directories. Existing database initialisation remains unchanged.
+
+
+## Language compatibility
+
+Automatic Unicode tokenisation uses ICU dictionary boundaries on segments containing Han, Japanese kana, Thai, Lao, Khmer or Myanmar script. Other segments retain the original Unicode word-run rules. Manual pre-segmented input is unchanged. This affects new analyses of these scripts; recompute older statistics/models before comparing across tokeniser versions. The report identifies the tokenisation detail. Whole-word search uses ICU boundaries for these scripts, with original character offsets. ICU boundaries are approximate, not a linguistic gold standard; see [ICU word boundary documentation](https://unicode-org.github.io/icu/userguide/boundaryanalysis/).
+
+English GloVe is restricted to English-labelled corpora; train Word2Vec on other languages. Stanza and eSpeak use the installed language catalogues and require explicit selection when there is no match; unsupported languages never silently select English. Automatic language detection remains a heuristic, not universal; verify the declared corpus language. Contextual comparisons ask for each passage's language. MiniLM uses its [documented training coverage](https://www.sbert.net/docs/sentence_transformer/pretrained_models.html); mBERT word alignment uses the [documented training languages](https://github.com/google-research/bert/blob/master/multilingual.md#list-of-languages), with passage-only search available outside that list. Other locally configured encoders are explicitly unverified. These checks do not prove model accuracy, dialect coverage or correct language declarations. Manual alignment and imported CoNLL-U remain available independently of pretrained model coverage.
+
+
 ## Tests
 
 With the virtual environment active:

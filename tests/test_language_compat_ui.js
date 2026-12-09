@@ -1,0 +1,24 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path');
+const root=path.join(__dirname,'..');
+const ud=fs.readFileSync(path.join(root,'static/tools.js'),'utf8');
+const ipa=fs.readFileSync(path.join(root,'static/phonology.js'),'utf8');
+const fields={udLanguage:{options:[{value:''},{value:'en'},{value:'de'}],dispatchEvent(){}},language:{value:'de'},udInfo:{textContent:''}};
+const ctx=vm.createContext({$:id=>fields[id],Event:class{}});
+vm.runInContext(ud.slice(ud.indexOf('function llSyncUdLanguage(){'),ud.indexOf("$('udFromCorpus').addEventListener")),ctx);
+vm.runInContext('llSyncUdLanguage()',ctx);assert.equal(fields.udLanguage.value,'de');
+fields.language.value='tlh';vm.runInContext('llSyncUdLanguage()',ctx);assert.equal(fields.udLanguage.value,'');assert.match(fields.udInfo.textContent,/No matching/);
+const lang={options:[{value:''},{value:'en-gb'},{value:'de'},{value:'en-us'}],disabled:false};const run={},status={},state={value:'de'};
+const ictx=vm.createContext({q:()=>state,lang,run,status,clear(){},voiceSummary:'3 voices'});
+vm.runInContext(ipa.slice(ipa.indexOf('  function syncVoice(){'),ipa.indexOf('  async function api(')),ictx);
+vm.runInContext('syncVoice()',ictx);assert.equal(lang.value,'de');assert.equal(run.disabled,false);
+state.value='tlh';vm.runInContext('syncVoice()',ictx);assert.equal(lang.value,'');assert.equal(run.disabled,true);
+state.value='en';vm.runInContext('syncVoice()',ictx);assert.equal(lang.value,'');assert.equal(run.disabled,true);
+console.log('Dependency and IPA selection tests passed (supported, unsupported, ambiguous accents).');
+const main=fs.readFileSync(path.join(root,'static/app.js'),'utf8');
+const controls={};const mctx=vm.createContext({$:id=>controls[id]??={},busy:false,model:null,report:null});
+vm.runInContext(main.slice(main.indexOf('function llEnglishGlove('),main.indexOf('async function run(')),mctx);
+for(const lang of ['de','ar','zh','ja','und','tlh']){controls.language={value:lang};vm.runInContext('toggle()',mctx);assert.equal(controls.loadPretrained.disabled,true);assert.equal(controls.train.disabled,false);}
+controls.language={value:'en-GB'};vm.runInContext('toggle()',mctx);assert.equal(controls.loadPretrained.disabled,false);
+mctx.model={parameters:{algorithm:'skipgram'},provenance:{language:'de'}};assert.match(vm.runInContext('llSemanticMapSource()',mctx),/Word2Vec.*de/);
+console.log('English-only model guard and map source tests passed.');

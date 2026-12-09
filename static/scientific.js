@@ -388,9 +388,9 @@ function renderScientific() {
     renderPrimary(view, scientificResult.lexical.matching_word_frequencies, scientificResult.selection);
     $('scientificSummary').hidden = !view.summary.length;
     metrics('scientificSummary', view.summary);
-    const segmentation = scientificResult.warnings.find(warning => warning.startsWith('Detected a script'));
+    const segmentation = scientificResult.warnings.find(warning => warning.startsWith('ICU dictionary segmentation'));
     $('scientificNotes').textContent = segmentation
-        ? view.notes + ' This text may need language-specific word splitting. Use pre-segmented text for reliable counts.'
+        ? view.notes + ' ICU dictionary segmentation was applied. Review boundaries or use pre-segmented text for validated counts.'
         : view.notes;
     $('scientificMethods').hidden = !(view.method || view.details?.length);
     $('scientificMethodText').textContent = view.method || '';

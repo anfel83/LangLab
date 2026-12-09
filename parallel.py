@@ -7,6 +7,7 @@ from unicodedata import normalize
 from icu import BreakIterator, Locale, UnicodeString
 import numpy as np
 import library
+from language_compat import coverage
 from engine import HEADER
 
 LOCK = threading.Lock()
@@ -156,12 +157,15 @@ def align(user_id,corpus_id,token,method='semantic'):
             groups.setdefault(doc['language'], []).append(doc)
         if len(groups) != 2 or len({len(group) for group in groups.values()}) != 1:
             raise library.LibraryError('Use the same number of files for both languages. Files are paired alphabetically.')
+        checked = coverage(MODEL_ID, list(groups)) if method=='semantic' else {'status':'not_required','message':'Manual line pairing does not require a language model.'}
+        if checked.get('unsupported'): raise library.LibraryError(checked['message']+' Use line pairing or choose an appropriate model.')
         sources = [sorted(group, key=lambda doc: doc['name']) for group in groups.values()]
         pairs = []
         for a, b in zip(*sources):
             aligned=align_pair(a['text'],b['text']) if method=='semantic' else align_lines(a['text'],b['text'])
             pairs.extend({**pair, 'file_a': a['name'], 'file_b': b['name']} for pair in aligned)
         result = {'languages': list(groups), 'pairs': pairs, 'method': 'Multilingual MiniLM sentence embeddings' if method=='semantic' else 'User-supplied line pairing', 'alignment_type':method}
+        result['language_coverage']=checked
         CACHE[(user_id, corpus_id)] = result
     return result
 
@@ -211,6 +215,8 @@ def search(user_id, corpus_id, query, language=None, token=None, suggest_words=T
         if alignment is None:
             raise library.LibraryError('Align this corpus first.')
         first, second = alignment['languages']
+        word_coverage = coverage('mbert', [first,second]) if suggest_words else None
+        if word_coverage and word_coverage['unsupported']: suggest_words=False
         if language is None:
             language = first
         if language not in (first, second):
@@ -255,6 +261,6 @@ def search(user_id, corpus_id, query, language=None, token=None, suggest_words=T
                             'source_segments': highlighted_segments(pair[source], indices),
                             'target_segments': highlighted_segments(pair[target], set(targets)),
                             'reviewed': pair['reviewed'], 'review_notes': pair['review_notes']})
-    return {'results': results, 'total': total, 'truncated': total > len(results), 'word_matching': suggest_words,
+    return {'results': results, 'total': total, 'truncated': total > len(results), 'word_matching': suggest_words, 'word_coverage':word_coverage,
             'alignment_type':alignment.get('alignment_type','semantic'), 'source_language': language, 'target_language': second if language == first else first,
             'method': 'SimAlign multilingual BERT' if suggest_words else 'Passage search'}

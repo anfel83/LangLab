@@ -40,6 +40,10 @@ const toolGroups = [
     ['Grammar and dependencies', ['Grammatical corpus tools', 'Universal Dependencies']],
     ['Phonology', ['Phonology · IPA transcription']],
     ['Semantic analysis', ['Make a word model', 'Semantic comparison', 'Hugging Face comparison', 'Semantic map · PCA']],
+    ['Resource Manager', ['Resource Manager']],
+    ['Statistical NLP Lab', ['Statistical NLP Lab']],
+    ['Data Analytics Lab', ['Data Analytics Lab']],
+    ['Language Variation Lab', ['Language Variation Lab']],
     ['Analysis provenance', ['Analysis provenance']],
 ];
 const navigation = document.createElement('nav');

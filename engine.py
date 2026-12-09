@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import hashlib, math, unicodedata, os, platform, random
 import numpy as np
 import regex
+from language_compat import dictionary_tokens
 import gensim
 import scipy
 from gensim.models import KeyedVectors, Word2Vec
@@ -67,35 +68,39 @@ class Corpus:
         sentences, sources = [], []
         for source in source_segments(cleaned, mode):
             segment = normalise(source, fold)
-            tokens = segment.split() if mode == 'segmented' else TOKEN.findall(segment)
+            tokens = (segment.split() if mode == 'segmented' else
+                      dictionary_tokens(segment, TOKEN) if UNSEGMENTED.search(segment) else TOKEN.findall(segment))
             if tokens:
                 sentences.append(tokens)
                 sources.append(source.strip())
         counts = Counter(w for s in sentences for w in s)
         if not counts:
             raise InputError('No tokens found in corpus.')
-        if sum(counts.values()) > MAX_TOKENS or len(counts) > MAX_VOCAB:
-            raise InputError(f'Prototype limit: {MAX_TOKENS:,} tokens and {MAX_VOCAB:,} types.')
         warnings = []
         if mode == 'unicode' and UNSEGMENTED.search(cleaned):
-            warnings.append('Detected a script requiring language-aware segmentation. Unicode tokenisation may merge words; supply pre-segmented text for meaningful results.')
+            warnings.append('ICU dictionary segmentation applied to text in scripts requiring word splitting. Boundaries are approximate; use pre-segmented text for reviewed tokens.')
         if any(len(s) > 10000 for s in sentences):
             warnings.append('A sentence exceeds 10,000 tokens. Training is disabled until you split long lines/sentences.')
         return cls(text, language or 'und', mode, fold, sentences, counts, warnings, strip_headers, removed, sources)
 
     def report(self):
-        n = sum(self.counts.values())
-        rows = [{'word':w, 'count':c, 'ppm':c/n*1e6, 'rank':i} for i,(w,c) in enumerate(sorted(self.counts.items(), key=lambda x:(-x[1],x[0])),1)]
-        entropy = -sum((c/n)*math.log2(c/n) for c in self.counts.values())
-        ranks = np.arange(1,len(rows)+1,dtype=float)
-        counts = np.array([r['count'] for r in rows], dtype=float)
-        fit = None
-        if len(rows) >= 3 and np.ptp(counts) > 0:
-            x,y = np.log10(ranks),np.log10(counts)
-            slope,intercept = np.polyfit(x,y,1)
-            pred = intercept+slope*x
-            fit = dict(slope=float(slope),intercept=float(intercept),r2=float(1-np.sum((y-pred)**2)/np.sum((y-y.mean())**2)),rmse=float(np.sqrt(np.mean((y-pred)**2))))
-        return dict(tokens=n,types=len(rows),sentences=len(self.sentences),entropy=entropy,ttr=len(rows)/n,hapax=sum(c==1 for c in self.counts.values()),rows=rows,fit=fit,warnings=self.warnings,provenance=dict(sha256=hashlib.sha256(self.text.encode()).hexdigest(),language=self.language,tokenisation=self.mode,casefold=self.fold,ignore_corpus_headers=self.strip_headers,headers_removed=self.headers_removed,normalisation='NFC',unicode_version=unicodedata.unidata_version,regex_version=regex.__version__))
+        return frequency_report(self.counts,len(self.sentences),self.warnings,dict(sha256=hashlib.sha256(self.text.encode()).hexdigest(),language=self.language,tokenisation=self.mode,tokenisation_detail=('ICU dictionary segmentation + Unicode word runs' if self.mode == 'unicode' and UNSEGMENTED.search(self.text) else 'Pre-segmented whitespace' if self.mode == 'segmented' else 'Unicode word runs'),casefold=self.fold,ignore_corpus_headers=self.strip_headers,headers_removed=self.headers_removed,normalisation='NFC',unicode_version=unicodedata.unidata_version,regex_version=regex.__version__))
+
+
+def frequency_report(counts_map,sentence_count,warnings,provenance):
+    n = sum(counts_map.values())
+    rows = [{'word':w, 'count':c, 'ppm':c/n*1e6, 'rank':i} for i,(w,c) in enumerate(sorted(counts_map.items(), key=lambda x:(-x[1],x[0])),1)]
+    entropy = -sum((c/n)*math.log2(c/n) for c in counts_map.values())
+    ranks = np.arange(1,len(rows)+1,dtype=float)
+    counts = np.array([r['count'] for r in rows], dtype=float)
+    fit = None
+    if len(rows) >= 3 and np.ptp(counts) > 0:
+        x,y = np.log10(ranks),np.log10(counts)
+        slope,intercept = np.polyfit(x,y,1)
+        pred = intercept+slope*x
+        fit = dict(slope=float(slope),intercept=float(intercept),r2=float(1-np.sum((y-pred)**2)/np.sum((y-y.mean())**2)),rmse=float(np.sqrt(np.mean((y-pred)**2))))
+    return dict(tokens=n,types=len(rows),sentences=sentence_count,entropy=entropy,ttr=len(rows)/n,hapax=sum(c==1 for c in counts_map.values()),rows=rows,fit=fit,warnings=warnings,provenance=provenance)
+
 
 def ngrams(corpus, n):
     n=integer(n,'n',2,5)
@@ -114,7 +119,7 @@ def matched_token_sample(corpus, size, seed):
             'hapax': sum(n == 1 for n in frequencies.values()), 'seed': seed,
             'method': 'Random token positions without replacement; sentence order and genre balance are not preserved.'}
 
-def train(corpus, p):
+def train(corpus, p, *, max_work=25_000_000):
     if not isinstance(p, dict):
         raise InputError("Training parameters must be an object.")
     if any(len(s)>10000 for s in corpus.sentences):
@@ -128,7 +133,7 @@ def train(corpus, p):
     retained = {w for w,c in corpus.counts.items() if c >= params['min_count']}
     if not any(sum(w in retained for w in s)>=2 for s in corpus.sentences):
         raise InputError('No sentence contains two retained tokens; no context to train on.')
-    if sum(corpus.counts.values())*params['epochs']*params['runs'] > 25_000_000:
+    if sum(corpus.counts.values())*params['epochs']*params['runs'] > max_work:
         raise InputError('Training budget exceeded; reduce corpus size, epochs or runs.')
     models = []
     unchanged = set()

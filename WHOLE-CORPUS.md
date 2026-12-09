@@ -1,0 +1,15 @@
+# Whole corpus analysis — 2026-12-09
+
+Select a downloaded corpus by name in the header. The library groups existing batch-import storage parts by source identity, release, language, tokenisation and archive/representation metadata. No reimport or database migration is needed. The original source documents and storage parts remain intact. Enable “Show storage parts for legacy tools / editing” only when needed. Group membership includes all currently stored documents for the matching dataset, not any documents that were skipped or never imported. A provider sample remains a sample.
+
+## Supported calculations
+
+- Whole-corpus frequency counts, types, token/segment totals, entropy and rank-frequency statistics.
+- N-grams, concordance, sentence search, clusters, window collocates including LogDice and PMI, and keywords against a supplied bounded reference text. Counts are pooled across documents without joining their boundaries. Concordance plots display the first 100 matching files; concordance hits remain paginated across the full corpus.
+- Data Analytics Lab: choose the whole corpus, then “Extract active corpus features”. Every segment is used in descriptive statistics and the SQL dataset. The read-only CSV preview displays at most 100 rows; CSV and JSON exports include all rows. Snapshot hashes protect SQL/export from a changed corpus. SQL is read-only and isolated from the account database; SELECT output is still capped at 2,000 rows, so use aggregation or an explicit selection. Full feature extraction is rerun for SQL and export to avoid storing a second private dataset. Manual CSV statistics now accept up to 200,000 rows/8 million characters, with the original 2,000-labelled-row modelling budget retained.
+
+Whole-corpus Word2Vec trains from saved documents in repeated streaming passes. The training workload is limited to 250 million token-epochs across all runs. Whole-corpus Word Sketch, Sketch Difference and grammatical thesaurus use Stanza UD annotation per document and accumulate relation counts in memory. Annotation may be slow and relation profiles can require substantial memory on large corpora; annotations are not persistently indexed, so later runs may reannotate. They are automatic suggestions, not Sketch Engine grammar equivalence. Other specialised scientific/SNLP tools still require storage parts. Document-level parser limits remain. A downloaded sample is not the full licensed corpus. Browser interaction has not been verified in this environment.
+
+## Tests
+
+Run `python -m unittest discover -s tests -p test_whole_corpus.py` using LangLab's existing interpreter. The test exercises grouping, account isolation, source-release separation, counts, n-grams, concordance paging, collocates, full-data statistics, CSV/SQL, snapshot validation and a corpus exceeding the previous aggregate text limit. `browser_whole_corpus.py` provides an additional browser acceptance test requiring the application's dependencies and Playwright/Chromium. It could not run here: PyICU is unavailable and Chromium loopback navigation is blocked.

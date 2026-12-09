@@ -24,7 +24,10 @@ def available_languages():
     try:
         catalogue = json.loads(installed.read_text(encoding='utf-8'))
     except (OSError, ValueError):
-        catalogue = resources.load_resources_json()
+        try:
+            catalogue = resources.load_resources_json()
+        except Exception as error:
+            raise InputError("Stanza language catalogue unavailable. Install or initialise the Stanza resources, then retry.") from error
     return {code: details for code, details in catalogue.items()
             if isinstance(code, str) and len(code) <= 8 and isinstance(details, dict)
             and details.get('packages')}
@@ -40,7 +43,13 @@ def language_code(value):
         code = aliases.get(code, code)
     if code not in languages:
         raise InputError('Choose a language in the Stanza model catalogue.')
-    return code, languages[code]
+    details = languages[code]
+    packages = details['packages']
+    selected = packages.get('default') or packages.get('default_fast')
+    processors = packages.get(selected,{}) if isinstance(selected,str) else selected or {}
+    if not all(name in processors for name in ('tokenize','pos','lemma','depparse')):
+        raise InputError('No complete Stanza annotation pipeline for this language. Import annotated CoNLL-U or choose another supported language.')
+    return code, details
 
 
 def languages():
@@ -72,7 +81,7 @@ def pipeline_for(language):
             PIPELINES[language] = stanza.Pipeline(
                 lang=language, package=package_name if isinstance(package_name,str) else None,
                 processors=processors or 'tokenize,pos,lemma,depparse',
-                use_gpu=False, logging_level='ERROR', download_method=stanza.DownloadMethod.DOWNLOAD_RESOURCES,
+                use_gpu=False, logging_level='ERROR', download_method=stanza.DownloadMethod.REUSE_RESOURCES,
             )
         except Exception as error:
             raise InputError('Could not load the UD language models. Check that Stanza is installed and the model download is available.') from error

@@ -46,6 +46,6 @@ class AdvancedTests(unittest.TestCase):
         self.assertEqual(r['annotation']['language'],'en')
         self.assertEqual(len(r['documents'][0]['sha256']),64)
     def test_unsupported(self):
-        with self.assertRaises(InputError): advanced.analyse({**self.p,'tool':'sketch','language':'de'})
+        with self.assertRaises(InputError): advanced.analyse({**self.p,'tool':'sketch','language':'unknown-zzz'})
 
 if __name__=='__main__': unittest.main()

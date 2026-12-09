@@ -18,7 +18,7 @@ class Cancelled(Exception):
     pass
 
 
-def start(payload):
+def start(payload, task=None):
     with LOCK:
         now = time.monotonic()
         for key in list(JOBS):
@@ -33,12 +33,12 @@ def start(payload):
         key = secrets.token_urlsafe(24)
         job = {'status': 'queued', 'processed': 0, 'total': 0, 'updated': now, 'cancel': False}
         JOBS[key] = job
-    thread = threading.Thread(target=execute, args=(job, payload), daemon=True)
+    thread = threading.Thread(target=execute, args=(job, payload, task), daemon=True)
     thread.start()
     return {'id': key}
 
 
-def execute(job, payload):
+def execute(job, payload, task=None):
     acquired = False
     try:
         while not acquired:
@@ -57,7 +57,7 @@ def execute(job, payload):
                     raise Cancelled()
                 job.update(processed=processed, total=total, updated=time.monotonic())
 
-        result = advanced.analyse(payload, progress=progress)
+        result = task(progress) if task is not None else advanced.analyse(payload, progress=progress)
         with LOCK:
             if job['cancel']:
                 raise Cancelled()

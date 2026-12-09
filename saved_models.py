@@ -41,6 +41,10 @@ def load(uid, session_id):
         if row is None: raise InputError('This session has no saved trained model. Train or load it again.')
         data=row['model_data']
     corpus=Corpus.from_request(snapshot['input'])
+    current=corpus.report()['provenance'].get('tokenisation_detail','')
+    previous=(snapshot.get('analysis') or {}).get('provenance',{}).get('tokenisation_detail')
+    if current.startswith('ICU') and previous!=current:
+        raise InputError('This model predates the current ICU tokenisation. The original model is preserved; retrain from the restored text before comparing.')
     try:
         with np.load(io.BytesIO(data),allow_pickle=False) as archive:
             words=archive['words'].tolist(); vectors=archive['vectors']; parameters=json.loads(str(archive['parameters']))
